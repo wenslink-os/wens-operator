@@ -3,7 +3,7 @@ import shutil
 import unittest
 from unittest.mock import Mock
 from operator_core.core import OperatorError
-from operator_core.desktop import DesktopOperator, Frame, Window, Word, find_label, parse_tsv, ocr_png
+from operator_core.desktop import DesktopOperator, Frame, Window, Word, WindowsBackend, find_label, parse_tsv, ocr_png, same_window
 
 WINDOW = Window(1, 10, "Untitled - Notepad", "notepad.exe", (100, 50, 600, 500))
 LINE = ("1","1","1","1")
@@ -87,6 +87,36 @@ class DesktopTests(unittest.TestCase):
         header="level\tpage_num\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\tconf\ttext\n"
         rows='5\t1\t1\t1\t1\t10\t10\t20\t20\t96\t"Default\n5\t1\t1\t1\t1\t40\t10\t20\t20\t95\tinput"\n'
         self.assertEqual([w.text for w in parse_tsv(header+rows)],['"Default','input"'])
+    def test_dirty_title_allowed_only_after_input(self):
+        dirty=Window(1,10,"*Untitled - Notepad","notepad.exe",WINDOW.bounds)
+        self.assertFalse(same_window(WINDOW,dirty))
+        self.assertTrue(same_window(WINDOW,dirty,allow_dirty=True))
+        different=Window(1,10,"*Other - Notepad","notepad.exe",WINDOW.bounds)
+        self.assertFalse(same_window(WINDOW,different,allow_dirty=True))
+        different_handle=Window(2,10,dirty.title,dirty.executable,dirty.bounds)
+        self.assertFalse(same_window(WINDOW,different_handle,allow_dirty=True))
+
+    def test_native_type_continues_only_with_dirty_title(self):
+        dirty=Window(1,10,"*Untitled - Notepad","notepad.exe",WINDOW.bounds)
+        backend=WindowsBackend.__new__(WindowsBackend)
+        backend.current=Mock(side_effect=[WINDOW,WINDOW,dirty,dirty,dirty])
+        backend.pointer=Mock()
+        backend.type_text(WINDOW,"abc")
+        self.assertEqual([call.args[0] for call in backend.pointer.write.call_args_list],list("abc"))
+
+    def test_native_type_stops_on_different_document(self):
+        other=Window(1,10,"Other - Notepad","notepad.exe",WINDOW.bounds)
+        backend=WindowsBackend.__new__(WindowsBackend)
+        backend.current=Mock(side_effect=[WINDOW,WINDOW,other])
+        backend.pointer=Mock()
+        with self.assertRaises(OperatorError): backend.type_text(WINDOW,"abc")
+        backend.pointer.write.assert_called_once_with("a",interval=0.02)
+
+    def test_postcondition_accepts_dirty_title(self):
+        dirty=Window(1,10,"*Untitled - Notepad","notepad.exe",WINDOW.bounds)
+        f=frame([]); b=backend(f,f,frame([("Hello",10)],win=dirty,digest="new"))
+        self.assertEqual(DesktopOperator(b,sleep=lambda _:None).perform("type","Hello","Hello",True)["status"],"verified")
+
     @unittest.skipUnless(shutil.which("tesseract"),"Optional Tesseract not installed")
     def test_real_ocr(self):
         try:

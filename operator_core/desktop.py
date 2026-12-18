@@ -30,6 +30,23 @@ class Window:
     executable: str
     bounds: tuple[int, int, int, int]
 
+def clean_notepad_title(title: str) -> str:
+    # Windows Notepad may mark a modified document with a leading or trailing
+    # asterisk/dot. Do not otherwise normalize the filename or window title.
+    cleaned = re.sub(r"^[*•●] ?", "", title, count=1)
+    if cleaned == title:
+        cleaned = re.sub(r" ?[*•●](?= - Notepad$|$)", "", title, count=1)
+    return cleaned
+
+def same_window(expected: Window, actual: Window, allow_dirty: bool = False) -> bool:
+    if (expected.handle, expected.pid, expected.executable, expected.bounds) != (
+            actual.handle, actual.pid, actual.executable, actual.bounds):
+        return False
+    if expected.title == actual.title:
+        return True
+    return (allow_dirty and expected.executable == "notepad.exe" and
+            clean_notepad_title(expected.title) == clean_notepad_title(actual.title))
+
 @dataclass(frozen=True)
 class Word:
     text: str
@@ -130,7 +147,7 @@ class WindowsBackend:
         self.kernel.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
         self.kernel.CloseHandle.argtypes = [wt.HANDLE]
 
-    def current(self) -> Window:
+    def current(self, allow_dirty: bool = False) -> Window:
         wt = self.wt
         hwnd = self.user.GetForegroundWindow()
         if not hwnd:
@@ -138,8 +155,6 @@ class WindowsBackend:
         size = self.user.GetWindowTextLengthW(hwnd)
         title = ctypes.create_unicode_buffer(size+1)
         self.user.GetWindowTextW(hwnd, title, size+1)
-        if title.value != self.title:
-            raise OperatorError("Foreground title changed or does not match.")
         pid = wt.DWORD()
         self.user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         handle = self.kernel.OpenProcess(0x1000, False, pid.value)
@@ -153,6 +168,10 @@ class WindowsBackend:
             executable = Path(path.value).name.casefold()
         finally:
             self.kernel.CloseHandle(handle)
+        if title.value != self.title:
+            if not (allow_dirty and executable == "notepad.exe" and
+                    clean_notepad_title(title.value) == clean_notepad_title(self.title)):
+                raise OperatorError("Foreground title changed or does not match.")
         rect, point = wt.RECT(), wt.POINT(0, 0)
         if not self.user.GetClientRect(hwnd, ctypes.byref(rect)) or not self.user.ClientToScreen(hwnd, ctypes.byref(point)):
             raise OperatorError("Cannot locate foreground client area.")
@@ -162,8 +181,8 @@ class WindowsBackend:
             raise OperatorError("Window must fit entirely on the primary screen.")
         return Window(int(hwnd), pid.value, title.value, executable, bounds)
 
-    def observe(self) -> Frame:
-        window = self.current()
+    def observe(self, allow_dirty: bool = False) -> Frame:
+        window = self.current(allow_dirty=allow_dirty)
         image = self.grab(bbox=window.bounds)
         expected = (window.bounds[2]-window.bounds[0], window.bounds[3]-window.bounds[1])
         if image.size != expected or image.width*image.height > 12_000_000:
@@ -172,7 +191,7 @@ class WindowsBackend:
         image.save(buffer, format="PNG")
         png = buffer.getvalue()
         words = ocr_png(png, self.tesseract, self.language)
-        if self.current() != window:
+        if self.current(allow_dirty=allow_dirty) != window:
             raise OperatorError("Foreground changed during OCR.")
         return Frame(window, hashlib.sha256(png).hexdigest(), words)
 
@@ -188,10 +207,12 @@ class WindowsBackend:
         if self.current() != window:
             raise OperatorError("Foreground changed before typing.")
         # One character at a time, checking focus and allowing failsafe interruptions.
-        for character in text:
-            if self.current() != window:
-                raise OperatorError("Foreground changed; partial input possible.")
+        for index, character in enumerate(text):
+            if not same_window(window, self.current(allow_dirty=index>0), allow_dirty=index>0):
+                raise OperatorError("Foreground identity changed; partial input possible.")
             self.pointer.write(character, interval=0.02)
+        if not same_window(window, self.current(allow_dirty=True), allow_dirty=True):
+            raise OperatorError("Foreground changed after input; review the result.")
 
 ALLOWED_INPUT_APPS = {"notepad.exe", "calc.exe", "calculatorapp.exe", "calculator.exe"}
 
@@ -257,17 +278,18 @@ class DesktopOperator:
                 self.backend.type_text(first.window, target)
         except Exception as exc:
             # An exception can occur after partial input. Do not claim failure without side effects.
-            return {"status": "uncertain", "evidence": {**evidence, "error": type(exc).__name__, "retry": False}}
+            detail = {"reason": str(exc)} if isinstance(exc, OperatorError) else {}
+            return {"status": "uncertain", "evidence": {**evidence, "error": type(exc).__name__, **detail, "retry": False}}
         if not expected:
             return {"status": "dispatched", "evidence": evidence}
         evidence["expected_sha256"] = sha(expected)
         for _ in range(3):
             self.sleep(0.4)
             try:
-                after = self.backend.observe()
+                after = self.backend.observe(allow_dirty=action == "type")
             except Exception:
                 continue
-            if after.window != first.window:
+            if not same_window(first.window, after.window, allow_dirty=action == "type"):
                 break
             if find_label(after.words, expected):
                 return {"status": "verified", "evidence": {**evidence, "after_sha256": after.digest,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+- Permit only Notepad unsaved-document marker transitions after typing begins, retaining exact identity/focus checks.
+- Allow the same limited transition for OCR postconditions after typing.
+- Record safe error reasons when desktop input is uncertain. This addresses a physical Windows test that typed only one character; physical retest is required.
+
 ## 0.2.1
 - Fixed OCR TSV parsing so literal quote characters cannot merge subsequent rows.
 - Added explicit microphone recording prompt, PCM peak/RMS/duration diagnostics, and optional input device selection.
