@@ -1,9 +1,10 @@
 import io
+import os
 import shutil
 import unittest
 from unittest.mock import Mock
 from operator_core.core import OperatorError
-from operator_core.desktop import DesktopOperator, Frame, Window, Word, WindowsBackend, find_label, parse_tsv, ocr_png, same_window
+from operator_core.desktop import DesktopOperator, Frame, Window, Word, WindowsBackend, find_label, parse_tsv, ocr_png, same_window, select_hosted_calculator, input_allowed, CALCULATOR_PACKAGE
 
 WINDOW = Window(1, 10, "Untitled - Notepad", "notepad.exe", (100, 50, 600, 500))
 LINE = ("1","1","1","1")
@@ -117,13 +118,48 @@ class DesktopTests(unittest.TestCase):
         f=frame([]); b=backend(f,f,frame([("Hello",10)],win=dirty,digest="new"))
         self.assertEqual(DesktopOperator(b,sleep=lambda _:None).perform("type","Hello","Hello",True)["status"],"verified")
 
+    def test_hosted_calculator_requires_exact_package(self):
+        self.assertEqual(select_hosted_calculator([(90,CALCULATOR_PACKAGE)]),(90,CALCULATOR_PACKAGE))
+        self.assertEqual(select_hosted_calculator([(90,"Other.App_123")]),(None,None))
+        self.assertEqual(select_hosted_calculator([(90,None)]),(None,None))
+        self.assertEqual(select_hosted_calculator([(90,CALCULATOR_PACKAGE),(91,None)]),(None,None))
+
+    def test_host_title_alone_never_grants_input(self):
+        fake=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds)
+        self.assertFalse(input_allowed(fake))
+        b=backend(frame([("7",10)],fake))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","7",approved=True)
+        b.click.assert_not_called()
+
+    def test_hosted_calculator_package_dispatch(self):
+        verified=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
+        b=backend(frame([("7",10)],verified),frame([("7",10)],verified))
+        result=DesktopOperator(b).perform("click","7",approved=True)
+        self.assertEqual(result["status"],"dispatched")
+        self.assertEqual(result["evidence"]["hosted_package"],CALCULATOR_PACKAGE)
+        b.click.assert_called_once()
+
+    def test_hosted_process_change_cancels(self):
+        first=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
+        second=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,91,CALCULATOR_PACKAGE)
+        self.assertFalse(same_window(first,second,allow_dirty=True))
+        b=backend(frame([("7",10)],first),frame([("7",10)],second))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","7",approved=True)
+        b.click.assert_not_called()
+
     @unittest.skipUnless(shutil.which("tesseract"),"Optional Tesseract not installed")
     def test_real_ocr(self):
         try:
             from PIL import Image, ImageDraw, ImageFont
         except ImportError: self.skipTest("Optional Pillow not installed")
-        try: font=ImageFont.truetype("DejaVuSans.ttf",48)
-        except OSError: self.skipTest("Test font unavailable")
+        font=None
+        for font_path in ("DejaVuSans.ttf", os.path.join(os.environ.get("WINDIR",r"C:\Windows"),"Fonts","arial.ttf")):
+            try:
+                font=ImageFont.truetype(font_path,48)
+                break
+            except OSError:
+                pass
+        if font is None: self.skipTest("Test font unavailable")
         image=Image.new("RGB",(800,200),"white")
         ImageDraw.Draw(image).text((30,50),"Verified Operator",font=font,fill="black")
         out=io.BytesIO(); image.save(out,format="PNG")

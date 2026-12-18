@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+- Identify Microsoft Calculator hosted in the trusted System32 ApplicationFrameHost by its visible child process and Windows package family.
+- Reject unknown or ambiguous hosted applications; preserve PID and package identity in foreground checks.
+- Physical Notepad typing plus OCR verification passed on Windows in v0.2.2. Hosted Calculator input still requires physical retest.
+
 ## 0.2.2
 - Permit only Notepad unsaved-document marker transitions after typing begins, retaining exact identity/focus checks.
 - Allow the same limited transition for OCR postconditions after typing.

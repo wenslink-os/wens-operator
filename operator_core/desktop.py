@@ -5,6 +5,7 @@ import csv
 import ctypes
 import hashlib
 import io
+import os
 import re
 import shutil
 import subprocess
@@ -29,6 +30,8 @@ class Window:
     title: str
     executable: str
     bounds: tuple[int, int, int, int]
+    hosted_pid: int | None = None
+    hosted_package: str | None = None
 
 def clean_notepad_title(title: str) -> str:
     # Windows Notepad may mark a modified document with a leading or trailing
@@ -39,8 +42,8 @@ def clean_notepad_title(title: str) -> str:
     return cleaned
 
 def same_window(expected: Window, actual: Window, allow_dirty: bool = False) -> bool:
-    if (expected.handle, expected.pid, expected.executable, expected.bounds) != (
-            actual.handle, actual.pid, actual.executable, actual.bounds):
+    if (expected.handle, expected.pid, expected.executable, expected.bounds, expected.hosted_pid, expected.hosted_package) != (
+            actual.handle, actual.pid, actual.executable, actual.bounds, actual.hosted_pid, actual.hosted_package):
         return False
     if expected.title == actual.title:
         return True
@@ -109,6 +112,31 @@ def ocr_png(png: bytes, executable: str, language: str = "eng") -> tuple[Word, .
         raise OperatorError("Tesseract OCR failed or timed out.") from exc
     return parse_tsv(result.stdout.decode("utf-8", errors="replace"))
 
+CALCULATOR_PACKAGE = "Microsoft.WindowsCalculator_8wekyb3d8bbwe"
+ALLOWED_INPUT_APPS = {"notepad.exe", "calc.exe", "calculatorapp.exe", "calculator.exe"}
+
+def select_hosted_calculator(candidates):
+    # Fail closed if the host contains multiple visible non-host processes,
+    # or if Windows cannot identify the single child's package family.
+    by_pid = {}
+    for pid, package in candidates:
+        if pid in by_pid and by_pid[pid] != package:
+            return None, None
+        by_pid[pid] = package
+    if len(by_pid) != 1:
+        return None, None
+    pid, package = next(iter(by_pid.items()))
+    if pid <= 0 or not isinstance(package, str) or package.casefold() != CALCULATOR_PACKAGE.casefold():
+        return None, None
+    return pid, CALCULATOR_PACKAGE
+
+def input_allowed(window: Window) -> bool:
+    if window.executable in ALLOWED_INPUT_APPS:
+        return True
+    return (window.executable == "applicationframehost.exe" and
+            window.hosted_pid is not None and window.hosted_pid > 0 and
+            window.hosted_pid != window.pid and window.hosted_package == CALCULATOR_PACKAGE)
+
 class WindowsBackend:
     """Load optional screen/input dependencies only for desktop commands."""
     def __init__(self, title: str, tesseract: str = "tesseract", language: str = "eng"):
@@ -140,12 +168,73 @@ class WindowsBackend:
         self.user.GetWindowTextLengthW.restype = ctypes.c_int
         self.user.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
         self.user.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+        self.user.GetWindowThreadProcessId.restype = wt.DWORD
+        self.enum_callback = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+        self.user.EnumChildWindows.argtypes = [wt.HWND, self.enum_callback, wt.LPARAM]
+        self.user.EnumChildWindows.restype = wt.BOOL
+        self.user.IsWindowVisible.argtypes = [wt.HWND]
+        self.user.IsWindowVisible.restype = wt.BOOL
         self.user.GetClientRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
         self.user.ClientToScreen.argtypes = [wt.HWND, ctypes.POINTER(wt.POINT)]
         self.kernel.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
         self.kernel.OpenProcess.restype = wt.HANDLE
         self.kernel.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
         self.kernel.CloseHandle.argtypes = [wt.HANDLE]
+        self.kernel.GetSystemDirectoryW.argtypes = [wt.LPWSTR, wt.UINT]
+        self.kernel.GetSystemDirectoryW.restype = wt.UINT
+        self.kernel.GetPackageFamilyName.argtypes = [wt.HANDLE, ctypes.POINTER(wt.UINT), wt.LPWSTR]
+        self.kernel.GetPackageFamilyName.restype = wt.LONG
+
+    def _package_family(self, pid: int):
+        wt = self.wt
+        handle = self.kernel.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return None
+        try:
+            size = wt.UINT(0)
+            result = self.kernel.GetPackageFamilyName(handle, ctypes.byref(size), None)
+            if result != 122 or not 1 < size.value <= 512:
+                return None
+            buffer = ctypes.create_unicode_buffer(size.value)
+            if self.kernel.GetPackageFamilyName(handle, ctypes.byref(size), buffer) != 0:
+                return None
+            return buffer.value
+        finally:
+            self.kernel.CloseHandle(handle)
+
+    def _hosted_calculator(self, hwnd: int, host_pid: int, host_path: str):
+        # Only use the actual System32 ApplicationFrameHost, never another
+        # executable with the same basename.
+        system_dir = ctypes.create_unicode_buffer(32768)
+        size = self.kernel.GetSystemDirectoryW(system_dir, len(system_dir))
+        if not 0 < size < len(system_dir):
+            return None, None
+        trusted = os.path.join(system_dir.value, "ApplicationFrameHost.exe")
+        if os.path.normcase(os.path.normpath(host_path)) != os.path.normcase(os.path.normpath(trusted)):
+            return None, None
+        children = set()
+        failed = False
+
+        @self.enum_callback
+        def visit(child, _):
+            nonlocal failed
+            try:
+                if self.user.IsWindowVisible(child):
+                    pid = self.wt.DWORD()
+                    if not self.user.GetWindowThreadProcessId(child, ctypes.byref(pid)) or not pid.value:
+                        failed = True
+                        return False
+                    if pid.value != host_pid:
+                        children.add(pid.value)
+                return True
+            except Exception:
+                failed = True
+                return False
+
+        self.user.EnumChildWindows(hwnd, visit, 0)
+        if failed or len(children) != 1:
+            return None, None
+        return select_hosted_calculator((pid, self._package_family(pid)) for pid in children)
 
     def current(self, allow_dirty: bool = False) -> Window:
         wt = self.wt
@@ -165,7 +254,8 @@ class WindowsBackend:
             path = ctypes.create_unicode_buffer(length.value)
             if not self.kernel.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(length)):
                 raise OperatorError("Cannot identify foreground executable.")
-            executable = Path(path.value).name.casefold()
+            host_path = path.value
+            executable = Path(host_path).name.casefold()
         finally:
             self.kernel.CloseHandle(handle)
         if title.value != self.title:
@@ -179,7 +269,10 @@ class WindowsBackend:
         width, height = self.pointer.size()
         if bounds[0]<0 or bounds[1]<0 or bounds[2]>width or bounds[3]>height or bounds[2]<=bounds[0] or bounds[3]<=bounds[1]:
             raise OperatorError("Window must fit entirely on the primary screen.")
-        return Window(int(hwnd), pid.value, title.value, executable, bounds)
+        hosted_pid, hosted_package = (None, None)
+        if executable == "applicationframehost.exe":
+            hosted_pid, hosted_package = self._hosted_calculator(hwnd, pid.value, host_path)
+        return Window(int(hwnd), pid.value, title.value, executable, bounds, hosted_pid, hosted_package)
 
     def observe(self, allow_dirty: bool = False) -> Frame:
         window = self.current(allow_dirty=allow_dirty)
@@ -214,8 +307,6 @@ class WindowsBackend:
         if not same_window(window, self.current(allow_dirty=True), allow_dirty=True):
             raise OperatorError("Foreground changed after input; review the result.")
 
-ALLOWED_INPUT_APPS = {"notepad.exe", "calc.exe", "calculatorapp.exe", "calculator.exe"}
-
 class DesktopOperator:
     def __init__(self, backend, sleep=time.sleep):
         self.backend = backend
@@ -224,6 +315,7 @@ class DesktopOperator:
     def inspect(self):
         frame = self.backend.observe()
         return {"status": "observed", "window": frame.window.title, "executable": frame.window.executable,
+                "hosted_pid": frame.window.hosted_pid, "hosted_package": frame.window.hosted_package,
                 "frame_sha256": frame.digest, "words": [{"text": w.text, "box": w.box} for w in frame.words]}
 
     def perform(self, action: str, target: str, expected: str | None = None, approved: bool = False):
@@ -236,8 +328,8 @@ class DesktopOperator:
         if expected is not None and (not expected.strip() or len(expected)>160):
             raise OperatorError("Invalid expected label.")
         first = self.backend.observe()
-        if first.window.executable not in ALLOWED_INPUT_APPS:
-            raise OperatorError("Input is limited to Notepad and Calculator in v0.2.")
+        if not input_allowed(first.window):
+            raise OperatorError("Input requires an allowlisted executable or an authenticated Calculator package inside the trusted Windows host.")
         if expected and find_label(first.words, expected):
             raise OperatorError("Expected label already exists; cannot prove a new outcome.")
         box = unique_label(first, target) if action == "click" else None
@@ -265,7 +357,7 @@ class DesktopOperator:
             raise OperatorError("Target unstable; action cancelled before dispatch.")
         evidence = {"window_sha256": sha(first.window.title), "target_sha256": sha(target),
                     "before_sha256": first.digest, "reobservations": recovered,
-                    "executable": first.window.executable}
+                    "executable": first.window.executable, "hosted_package": first.window.hosted_package}
         try:
             if action == "click":
                 left, top, right, bottom = box

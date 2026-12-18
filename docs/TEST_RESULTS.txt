@@ -18,6 +18,10 @@ test_click_stable_coordinates (test_desktop.DesktopTests.test_click_stable_coord
 test_dirty_title_allowed_only_after_input (test_desktop.DesktopTests.test_dirty_title_allowed_only_after_input) ... ok
 test_dispatch_exception_no_retry (test_desktop.DesktopTests.test_dispatch_exception_no_retry) ... ok
 test_expected_already_present (test_desktop.DesktopTests.test_expected_already_present) ... ok
+test_host_title_alone_never_grants_input (test_desktop.DesktopTests.test_host_title_alone_never_grants_input) ... ok
+test_hosted_calculator_package_dispatch (test_desktop.DesktopTests.test_hosted_calculator_package_dispatch) ... ok
+test_hosted_calculator_requires_exact_package (test_desktop.DesktopTests.test_hosted_calculator_requires_exact_package) ... ok
+test_hosted_process_change_cancels (test_desktop.DesktopTests.test_hosted_process_change_cancels) ... ok
 test_missing_postcondition_no_retry (test_desktop.DesktopTests.test_missing_postcondition_no_retry) ... ok
 test_multiword (test_desktop.DesktopTests.test_multiword) ... ok
 test_native_type_continues_only_with_dirty_title (test_desktop.DesktopTests.test_native_type_continues_only_with_dirty_title) ... ok
@@ -51,6 +55,6 @@ test_transcription_no_execution (test_voice.VoiceTests.test_transcription_no_exe
 test_wav_pcm (test_voice.VoiceTests.test_wav_pcm) ... ok
 
 ----------------------------------------------------------------------
-Ran 50 tests in 6.002s
+Ran 54 tests in 0.883s
 
 OK
