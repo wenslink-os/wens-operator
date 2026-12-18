@@ -1,0 +1,24 @@
+test_browser_dispatch_is_not_verified (test_core.CoreTests.test_browser_dispatch_is_not_verified) ... ok
+test_chain_tamper (test_core.CoreTests.test_chain_tamper) ... ok
+test_changed_file_rollback_refused (test_core.CoreTests.test_changed_file_rollback_refused) ... ok
+test_no_overwrite (test_core.CoreTests.test_no_overwrite) ... ok
+test_no_rollback_without_approval (test_core.CoreTests.test_no_rollback_without_approval) ... ok
+test_note_verify_and_check (test_core.CoreTests.test_note_verify_and_check) ... ok
+test_preview_does_not_write (test_core.CoreTests.test_preview_does_not_write) ... ok
+test_receipt_does_not_include_note_text (test_core.CoreTests.test_receipt_does_not_include_note_text) ... ok
+test_rollback (test_core.CoreTests.test_rollback) ... ok
+test_stops_after_failure (test_core.CoreTests.test_stops_after_failure) ... ok
+test_symlink_refused (test_core.CoreTests.test_symlink_refused) ... ok
+test_traversal_and_reserved (test_core.CoreTests.test_traversal_and_reserved) ... ok
+test_unknown_action (test_core.CoreTests.test_unknown_action) ... ok
+test_unsafe_url (test_core.CoreTests.test_unsafe_url) ... ok
+test_wrong_fields (test_core.CoreTests.test_wrong_fields) ... ok
+test_local_response (test_planner.PlannerTests.test_local_response) ... ok
+test_model_cannot_add_shell_action (test_planner.PlannerTests.test_model_cannot_add_shell_action) ... ok
+test_rules_never_call_model (test_planner.PlannerTests.test_rules_never_call_model) ... ok
+test_unknown_without_opt_in (test_planner.PlannerTests.test_unknown_without_opt_in) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.188s
+
+OK

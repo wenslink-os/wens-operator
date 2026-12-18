@@ -1,0 +1,139 @@
+from __future__ import annotations
+import hashlib, json, os, re, subprocess, sys, time, uuid, webbrowser
+from pathlib import Path
+from urllib.parse import urlsplit
+
+class OperatorError(Exception):
+    pass
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+
+NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\Z')
+RESERVED = {'CON','PRN','AUX','NUL',*(f'COM{i}' for i in range(1,10)),*(f'LPT{i}' for i in range(1,10))}
+
+def name_ok(name):
+    if not isinstance(name,str) or not NAME.fullmatch(name) or name.endswith('.') or name.split('.')[0].upper() in RESERVED:
+        raise OperatorError('Invalid filename. Use a simple ASCII filename, without paths.')
+    return name
+
+def validate(plan):
+    if type(plan) is not list or not 1 <= len(plan) <= 20:
+        raise OperatorError('Plan must contain 1–20 actions.')
+    fields = {'write_note': {'action','name','text'}, 'check_file': {'action','name'}, 'list_files': {'action'}, 'open_url': {'action','url'}, 'open_app': {'action','app'}}
+    for item in plan:
+        if type(item) is not dict or type(item.get('action')) is not str or item['action'] not in fields or set(item) != fields[item['action']]:
+            raise OperatorError('Unknown or malformed action.')
+        a = item['action']
+        if 'name' in item: name_ok(item['name'])
+        if a == 'write_note' and (not isinstance(item['text'],str) or len(item['text'].encode('utf-8')) > 65536):
+            raise OperatorError('Note must be text of at most 64 KiB.')
+        if a == 'open_url':
+            url = item['url']
+            if not isinstance(url,str) or len(url)>2048 or any(c.isspace() or ord(c)<32 for c in url): raise OperatorError('Invalid URL.')
+            try: p = urlsplit(url)
+            except ValueError as e: raise OperatorError('Invalid URL.') from e
+            if p.scheme != 'https' or not p.hostname or p.username or p.password: raise OperatorError('Only HTTPS URLs without credentials are allowed.')
+        if a == 'open_app' and item['app'] not in ('editor','calculator'): raise OperatorError('Only editor and calculator are allowlisted.')
+    return plan
+
+def parse_command(command):
+    command = command.strip()
+    if command.startswith('['):
+        try: return validate(json.loads(command))
+        except json.JSONDecodeError as e: raise OperatorError(f'Invalid JSON: {e.msg}') from e
+    if command.casefold() in ('list files','ফাইল দেখুৱাওক'): return [{'action':'list_files'}]
+    m = re.fullmatch(r'(?:note|টোকা)\s+(\S+)\s*:\s*([\s\S]*)',command,re.I)
+    if m: return validate([{'action':'write_note','name':m[1],'text':m[2]}])
+    m = re.fullmatch(r'(?:check|পৰীক্ষা)\s+(\S+)',command,re.I)
+    if m: return validate([{'action':'check_file','name':m[1]}])
+    m = re.fullmatch(r'(?:open|খোলক)\s+(https://\S+)',command,re.I)
+    if m: return validate([{'action':'open_url','url':m[1]}])
+    if command.casefold() in ('open editor','সম্পাদক খোলক'): return [{'action':'open_app','app':'editor'}]
+    if command.casefold() in ('open calculator','গণকযন্ত্ৰ খোলক'): return [{'action':'open_app','app':'calculator'}]
+    raise OperatorError('Unsupported command. Use note, check, list files, open https://, open editor, or a JSON plan.')
+
+class Engine:
+    def __init__(self, root):
+        self.root = Path(root).expanduser().resolve()
+        self.root.mkdir(parents=True,exist_ok=True)
+        self.files = self.root/'files'; self.files.mkdir(exist_ok=True)
+        self.audit = self.root/'receipts.jsonl'
+        if self.files.is_symlink() or self.audit.is_symlink(): raise OperatorError('Symlinks are not allowed in operator storage.')
+    def path(self,name):
+        p = self.files/name_ok(name)
+        if p.is_symlink(): raise OperatorError('Symlink targets are not allowed.')
+        return p
+    def history(self):
+        if not self.audit.exists(): return []
+        if self.audit.is_symlink(): raise OperatorError('Audit symlink refused.')
+        result=[]; prev='0'*64
+        try:
+            for line in self.audit.read_text(encoding='utf-8').splitlines():
+                row=json.loads(line); h=row.pop('hash')
+                if row['prev'] != prev or digest(canonical(row)) != h: raise OperatorError('Receipt chain verification failed.')
+                row['hash']=h; result.append(row); prev=h
+        except (ValueError,KeyError,TypeError) as e: raise OperatorError('Receipt chain is malformed.') from e
+        return result
+    def record(self,run,action,status,evidence):
+        history=self.history(); row={'run':run,'time_ns':time.time_ns(),'action':action,'status':status,'evidence':evidence,'prev':history[-1]['hash'] if history else '0'*64}
+        row['hash']=digest(canonical(row))
+        with self.audit.open('a',encoding='utf-8') as out:
+            out.write(json.dumps(row,ensure_ascii=False,sort_keys=True)+'\n'); out.flush(); os.fsync(out.fileno())
+        return row
+    def execute(self,plan,approved=False):
+        validate(plan); self.history()
+        if not approved: return {'status':'preview','plan':plan,'side_effects':False}
+        run=uuid.uuid4().hex; receipts=[]
+        for item in plan:
+            a=item['action']
+            try:
+                status,evidence=self.apply(item)
+            except (OSError,OperatorError,ValueError) as e:
+                receipts.append(self.record(run,a,'failed',{'error':type(e).__name__})); break
+            receipts.append(self.record(run,a,status,evidence))
+        status='failed' if any(r['status']=='failed' for r in receipts) else ('dispatched' if any(r['status']=='dispatched' for r in receipts) else 'verified')
+        return {'run':run,'status':status,'receipts':receipts}
+    def apply(self,item):
+        a=item['action']
+        if a=='write_note':
+            p=self.path(item['name']); data=item['text'].encode('utf-8')
+            with p.open('xb') as f:
+                f.write(data); f.flush(); os.fsync(f.fileno())
+            if p.read_bytes()!=data: raise OperatorError('Write verification failed.')
+            return 'verified',{'name':p.name,'sha256':digest(data),'bytes':len(data)}
+        if a=='check_file':
+            p=self.path(item['name'])
+            if not p.is_file(): raise OperatorError('File not found.')
+            with p.open('rb') as f: h=hashlib.file_digest(f,'sha256').hexdigest()
+            return 'verified',{'name':p.name,'sha256':h,'bytes':p.stat().st_size}
+        if a=='list_files': return 'verified',{'names':sorted(p.name for p in self.files.iterdir() if p.is_file() and not p.is_symlink())}
+        if a=='open_url':
+            if not webbrowser.open(item['url'],new=2): raise OperatorError('Browser dispatch failed.')
+            return 'dispatched',{'kind':'browser','url_sha256':digest(item['url'].encode())}
+        if a=='open_app':
+            commands={'win32':{'editor':['notepad.exe'],'calculator':['calc.exe']},'darwin':{'editor':['open','-a','TextEdit'],'calculator':['open','-a','Calculator']},'linux':{'editor':['xdg-open',str(self.files)],'calculator':['gnome-calculator']}}
+            cmd=commands.get(sys.platform,{}).get(item['app'])
+            if not cmd: raise OperatorError('Unsupported desktop.')
+            if sys.platform=='linux' and item['app']=='editor':
+                import shutil
+                cmd=next(([x] for x in ('gedit','kate','mousepad','xed') if shutil.which(x)),None)
+                if cmd is None: raise OperatorError('No supported editor installed.')
+            subprocess.Popen(cmd,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            return 'dispatched',{'app':item['app']}
+        raise OperatorError('Unsupported action.')
+    def rollback(self,run,approved=False):
+        if not approved: raise OperatorError('Rollback requires explicit approval.')
+        history=self.history(); items=[r for r in history if r['run']==run and r['action']=='write_note' and r['status']=='verified']
+        if not items: raise OperatorError('No verified note creations for this run.')
+        if any(r['action']=='rollback' and r['evidence'].get('target_run')==run for r in history): raise OperatorError('Rollback already recorded.')
+        for row in items:
+            e=row['evidence']; p=self.path(e['name'])
+            if not p.is_file() or digest(p.read_bytes())!=e['sha256']: raise OperatorError('Rollback refused: file missing or changed.')
+        rid=uuid.uuid4().hex
+        for row in reversed(items):
+            p=self.path(row['evidence']['name']); p.unlink(); self.record(rid,'rollback','verified',{'target_run':run,'name':p.name,'sha256':row['evidence']['sha256']})
+        return {'run':rid,'status':'verified','removed':[r['evidence']['name'] for r in items]}
