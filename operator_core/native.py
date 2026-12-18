@@ -15,6 +15,10 @@ class NativeState:
     status: str = "not_applicable"
     buttons: tuple[NativeButton,...] = ()
     display: str | None = None
+    display_box: tuple[int,int,int,int] | None = None
+
+OP_KEYS = {"plusButton": "+", "minusButton": "-", "multiplyButton": "*",
+           "divideButton": "/", "equalButton": "="}
 
 DIGITS = re.compile(r"num([0-9])Button\Z")
 CALCULATOR_FAMILY = "Microsoft.WindowsCalculator_8wekyb3d8bbwe"
@@ -43,16 +47,17 @@ def query_calculator(window, desktop_factory: Callable | None = None) -> NativeS
     displays=[]
     try:
         root=desktop_factory(backend="uia").window(handle=window.handle).wrapper_object()
-        # Read only exact, app-owned, enabled and visible digit controls.
+        # Read only exact, app-owned, enabled and visible calculator controls.
         for element in root.descendants(control_type="Button"):
             info=element.element_info
             match=DIGITS.fullmatch(info.automation_id or "")
-            if not match or info.process_id!=expected_pid or not element.is_visible() or not element.is_enabled():
+            key = match[1] if match else OP_KEYS.get(info.automation_id)
+            if not key or info.process_id!=expected_pid or not element.is_visible() or not element.is_enabled():
                 continue
             rect=element.rectangle()
             if not(left<=rect.left<rect.right<=right and top<=rect.top<rect.bottom<=bottom):
                 continue
-            buttons.append(NativeButton(match[1],info.automation_id,
+            buttons.append(NativeButton(key,info.automation_id,
                                         (rect.left-left,rect.top-top,rect.right-left,rect.bottom-top),
                                         info.process_id))
         # The CalculatorResults element exposes an accessibility name such as
@@ -61,10 +66,15 @@ def query_calculator(window, desktop_factory: Callable | None = None) -> NativeS
             info=element.element_info
             if info.automation_id!="CalculatorResults" or info.process_id!=expected_pid or not element.is_visible():
                 continue
-            name=(info.name or "").strip()
+            name=(info.name or "").strip().replace("−", "-")
+            if re.fullmatch(r"Display is\s+-?[0-9]{1,3},[0-9]{3}(?:\.[0-9]+)?", name, re.I):
+                name = name.replace(",", "")
             found=re.fullmatch(r"(?:Display is\s+)?(-?[0-9]+(?:\.[0-9]+)?)",name,re.I)
             if found:
-                displays.append(found[1])
+                rect = element.rectangle()
+                box = (rect.left-left, rect.top-top, rect.right-left, rect.bottom-top)
+                displays.append((found[1], box))
     except Exception:
         return NativeState("uia_unavailable")
-    return NativeState("observed",tuple(buttons),displays[0] if len(displays)==1 else None)
+    value, box = displays[0] if len(displays)==1 else (None, None)
+    return NativeState("observed", tuple(buttons), value, box)

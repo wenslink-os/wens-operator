@@ -50,6 +50,21 @@ test_local_response (test_planner.PlannerTests.test_local_response) ... ok
 test_model_cannot_add_shell_action (test_planner.PlannerTests.test_model_cannot_add_shell_action) ... ok
 test_rules_never_call_model (test_planner.PlannerTests.test_rules_never_call_model) ... ok
 test_unknown_without_opt_in (test_planner.PlannerTests.test_unknown_without_opt_in) ... ok
+test_conflicting_ocr_stops (test_tasks.TaskTests.test_conflicting_ocr_stops) ... ok
+test_crosscheck (test_tasks.TaskTests.test_crosscheck) ... ok
+test_error_after_possible_input (test_tasks.TaskTests.test_error_after_possible_input) ... ok
+test_examples (test_tasks.TaskTests.test_examples) ... ok
+test_invalid (test_tasks.TaskTests.test_invalid) ... ok
+test_missing_equals_stops_before_first_input (test_tasks.TaskTests.test_missing_equals_stops_before_first_input) ... ok
+test_moved_before_dispatch (test_tasks.TaskTests.test_moved_before_dispatch) ... ok
+test_native_operator_ids (test_tasks.TaskTests.test_native_operator_ids) ... ok
+test_real_receipt_and_preview (test_tasks.TaskTests.test_real_receipt_and_preview) ... ok
+test_success (test_tasks.TaskTests.test_success) ... ok
+test_unchanged_answer (test_tasks.TaskTests.test_unchanged_answer) ... ok
+test_voice_grammar (test_tasks.TaskTests.test_voice_grammar) ... ok
+test_window_switch (test_tasks.TaskTests.test_window_switch) ... ok
+test_wrong_baseline (test_tasks.TaskTests.test_wrong_baseline) ... ok
+test_wrong_result_no_retry (test_tasks.TaskTests.test_wrong_result_no_retry) ... ok
 test_audio_statistics (test_voice.VoiceTests.test_audio_statistics) ... ok
 test_malformed_recognizer_output (test_voice.VoiceTests.test_malformed_recognizer_output) ... ok
 test_microphone_buffer_conversion_and_device_selection (test_voice.VoiceTests.test_microphone_buffer_conversion_and_device_selection) ... Speak now for 1 seconds.
@@ -61,6 +76,6 @@ test_transcription_no_execution (test_voice.VoiceTests.test_transcription_no_exe
 test_wav_pcm (test_voice.VoiceTests.test_wav_pcm) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 1.422s
+Ran 75 tests in 1.223s
 
 OK

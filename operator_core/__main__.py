@@ -21,11 +21,19 @@ def main():
     desktop.add_argument('--language',default='eng')
     desktop.add_argument('--delay',type=int,default=5)
     desktop.add_argument('--apply',action='store_true')
+    task=sub.add_parser('task',help='Preview or apply a Windows Calculator expression')
+    task.add_argument('command')
+    task.add_argument('--window',default='Calculator')
+    task.add_argument('--delay',type=int,choices=range(16),default=10)
+    task.add_argument('--tesseract',default='tesseract')
+    task.add_argument('--language',default='eng')
+    task.add_argument('--apply',action='store_true')
     voice=sub.add_parser('voice')
     voice.add_argument('--model-dir',required=True)
     voice.add_argument('--wav')
     voice.add_argument('--seconds',type=int,default=5)
     voice.add_argument('--device',type=int,help='Optional microphone device index')
+    voice.add_argument('--commands',action='store_true',help='Use a restricted English command vocabulary')
     args=p.parse_args()
     try:
         engine=Engine(args.root)
@@ -39,9 +47,12 @@ def main():
         elif args.mode=='desktop':
             from .desktop import execute_desktop
             result=execute_desktop(engine,args)
+        elif args.mode=='task':
+            from .tasks import execute_task
+            result=execute_task(engine,args)
         elif args.mode=='voice':
             from .voice import voice_preview
-            result=voice_preview(args.model_dir,args.wav,args.seconds,args.device)
+            result=voice_preview(args.model_dir,args.wav,args.seconds,args.device,args.commands)
         elif args.mode=='rollback': result=engine.rollback(args.run,approved=args.apply)
         else:
             with engine.lock(): result={'status':'verified','receipts':engine.history()}

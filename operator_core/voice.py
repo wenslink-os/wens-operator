@@ -64,14 +64,19 @@ def audio_stats(pcm: bytes):
             "rms":round(math.sqrt(sum(v*v for v in samples)/len(samples)),2),
             "recorded_seconds":round(len(samples)/RATE,3)}
 
-def voice_preview(model_path, wav_path=None, seconds=5, device=None):
+def voice_preview(model_path, wav_path=None, seconds=5, device=None, commands=False):
     path=Path(model_path).expanduser().resolve()
     if not path.is_dir():
         raise OperatorError("Provide a downloaded, extracted Vosk model directory.")
     try:
         from vosk import Model, KaldiRecognizer, SetLogLevel
         SetLogLevel(-1)
-        recognizer=KaldiRecognizer(Model(str(path)), RATE)
+        model=Model(str(path))
+        if commands:
+            from .tasks import GRAMMAR
+            recognizer=KaldiRecognizer(model, RATE, json.dumps(GRAMMAR))
+        else:
+            recognizer=KaldiRecognizer(model, RATE)
     except ImportError as exc:
         raise OperatorError("Install the optional voice dependencies first.") from exc
     except Exception as exc:
@@ -80,9 +85,16 @@ def voice_preview(model_path, wav_path=None, seconds=5, device=None):
         raise OperatorError("--device applies only to microphone recording.")
     pcm=read_wav(wav_path) if wav_path else microphone(seconds,device)
     stats=audio_stats(pcm)
-    text=transcribe(recognizer, pcm)
+    text=transcribe(recognizer, pcm) if stats["peak"] else ""
+    if not text or "[unk]" in text:
+        return {"status":"preview","transcript":text,"plan":None,"audio":stats,
+                "reason":"no_speech" if not text else "unknown_words","side_effects":False}
     try:
         plan=parse_command(text)
     except OperatorError:
-        plan=None
+        from .tasks import plan_task
+        try:
+            plan={"calculator":plan_task(text)}
+        except OperatorError:
+            plan=None
     return {"status":"preview","transcript":text,"plan":plan,"audio":stats,"side_effects":False}

@@ -1,0 +1,150 @@
+"""Small, deterministic Calculator plans. No code evaluation or model calls."""
+import re
+import sys
+import time
+import uuid
+from decimal import Decimal
+from fractions import Fraction
+
+from .core import OperatorError
+from .desktop import WindowsBackend, input_allowed, sha
+from .native import is_calculator
+
+DIGITS = "zero one two three four five six seven eight nine".split()
+OPERATORS = {"plus": "+", "minus": "-", "times": "*", "multiplied by": "*",
+             "divided by": "/", "যোগ": "+", "বিয়োগ": "-", "পূৰণ": "*", "হৰণ": "/"}
+GRAMMAR = DIGITS + ["calculate", "what is", "plus", "minus", "times", "divided by",
+                    "open calculator", "open editor", "list files", "[unk]"]
+
+
+def plan_task(command):
+    if len(command) > 160:
+        raise OperatorError("Command too long.")
+    text = " ".join(command.casefold().split()).removesuffix("?")
+    text = text.translate(str.maketrans("০১২৩৪৫৬৭৮৯×÷−", "0123456789*/-"))
+    text = re.sub(r"^(?:calculate|what is|compute|হিচাপ কৰক) ", "", text)
+    for word, symbol in OPERATORS.items():
+        text = text.replace(" " + word + " ", symbol)
+    for i, word in enumerate(DIGITS):
+        text = re.sub(r"\b" + word + r"\b", str(i), text)
+    match = re.fullmatch(r"(0|[1-9][0-9]{0,2})\s*([+*/-])\s*(0|[1-9][0-9]{0,2})", text)
+    if not match:
+        raise OperatorError("Use two integers (0 to 999), e.g. calculate seven plus five.")
+    left, op, right = match.groups()
+    a, b = int(left), int(right)
+    if op == "/" and not b:
+        raise OperatorError("Cannot divide by zero.")
+    value = Fraction(a, b) if op == "/" else Fraction({"+": a+b, "-": a-b, "*": a*b}[op])
+    if 1000000 % value.denominator:
+        raise OperatorError("Result must be exact within six decimal places.")
+    answer = format(Decimal(value.numerator) / value.denominator, "f")
+    keys = left + op + right + "="
+    displays = [left[:i+1] for i in range(len(left))] + [left]
+    displays += [right[:i+1] for i in range(len(right))] + [answer]
+    return {"expression": keys[:-1], "answer": answer,
+            "steps": [{"key": k, "display": d} for k, d in zip(keys, displays)]}
+
+
+def screen(frame):
+    """Only corroborate a result with OCR inside the result rectangle."""
+    value = frame.native.display
+    if frame.native.status != "observed" or value is None:
+        raise OperatorError("Native Calculator display unavailable.")
+    box = frame.native.display_box
+    if box:
+        matched = False
+        for word in frame.words:
+            x, y, r, b = word.box
+            if box[0] <= x < r <= box[2] and box[1] <= y < b <= box[3]:
+                token = word.text.replace("−", "-")
+                if re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", token):
+                    if token != value:
+                        raise OperatorError("OCR and UIA displays disagree.")
+                    matched = True
+        if matched:
+            return value, "uia+ocr"
+    return value, "uia"
+
+
+def target(frame, key):
+    buttons = [b for b in frame.native.buttons if b.digit == key]
+    if len(buttons) != 1:
+        raise OperatorError("Missing or ambiguous Calculator control.")
+    return buttons[0].box
+
+
+def perform_task(backend, plan, sleep=time.sleep):
+    rows = []
+    expected = "0"
+    window = None
+    report = {"steps": rows, "retry": False, "plan_sha256": sha(plan["expression"])}
+    try:
+        for index, step in enumerate(plan["steps"], 1):
+            row = {"index": index, "status": "blocked", "relocations": 0}
+            rows.append(row)
+            previous = None
+            for attempt in range(3):
+                frame = backend.observe()
+                if window is None:
+                    window = frame.window
+                    if not input_allowed(window) or not is_calculator(window):
+                        raise OperatorError("Calculator only.")
+                    for key in set(s["key"] for s in plan["steps"]):
+                        target(frame, key)
+                if frame.window != window:
+                    raise OperatorError("Window changed.")
+                if screen(frame)[0] != expected:
+                    raise OperatorError("Unexpected display. Clear Calculator manually before a new task.")
+                box = target(frame, step["key"])
+                if previous == box:
+                    break
+                previous = box
+                row["relocations"] = attempt
+            else:
+                raise OperatorError("Unstable control.")
+            x, y, r, b = box
+            row.update(status="uncertain", before=frame.digest)
+            backend.click(window, window.bounds[0]+(x+r)//2, window.bounds[1]+(y+b)//2)
+            for _ in range(3):
+                sleep(0.25)
+                after = backend.observe()
+                if after.window != window:
+                    raise OperatorError("Window changed after input.")
+                observed, source = screen(after)
+                if observed == step["display"]:
+                    break
+            else:
+                raise OperatorError("Expected display not observed.")
+            row.update(status="verified" if observed != expected else "dispatched",
+                       after=after.digest, source=source)
+            expected = observed
+        changed = rows[-1]["status"] == "verified"
+        if not changed:
+            report["reason"] = "Result matches previous display. Equals cannot be confirmed."
+        return {"status": "verified" if changed else "uncertain", "display": expected, "evidence": report}
+    except Exception as exc:
+        report["reason"] = str(exc) if isinstance(exc, OperatorError) else type(exc).__name__
+        report["stopped_at"] = len(rows)
+        return {"status": "failed" if len(rows)==1 and rows[0]["status"]=="blocked" else "uncertain",
+                "evidence": report}
+
+
+def execute_task(engine, args):
+    plan = plan_task(args.command)
+    if not args.apply:
+        return {"status": "preview", "plan": plan, "side_effects": False}
+    backend = WindowsBackend(args.window, args.tesseract, args.language)
+    if args.delay:
+        print(f"Clear Calculator and focus it within {args.delay} seconds.", file=sys.stderr, flush=True)
+        time.sleep(args.delay)
+    with engine.lock():
+        engine.history()
+        result = perform_task(backend, plan)
+        run = uuid.uuid4().hex
+        try:
+            engine.record(run, "calculator_task", result["status"], result["evidence"])
+        except (OSError, OperatorError):
+            result.update(status="uncertain", receipt_error="Audit write failed. Do not repeat input.")
+        else:
+            result["run"] = run
+        return result

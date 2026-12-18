@@ -1,6 +1,6 @@
-# WENS Operator v0.2.4
+# WENS Operator v0.3.0
 
-An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.2 adds a bounded Windows desktop adapter and optional offline speech preview. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
+An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.3 adds multi-step Windows Calculator tasks and optional offline English command recognition. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
 ## Quick start
 
@@ -15,6 +15,23 @@ python -m operator_core gui
 ```
 
 Tkinter must be available to launch the optional desktop UI. Windows Python commonly includes it; on Linux the OS may package it separately. Run commands without `--apply` to preview. The default storage directory is `~/.wens-operator`, with note files under `files/`. Choose a separate root via `--root PATH` before the subcommand. Concurrent mutating operations on one root are rejected by an OS-backed workspace lock.
+
+## Calculator tasks (CLI)
+
+Preview on any platform. To apply on Windows, install desktop dependencies as described below, put Tesseract on PATH, open Standard Calculator on the primary monitor, press C to clear any pending expression and keep Calculator focused until the report appears.
+
+```sh
+python -m operator_core task "calculate seven plus five"
+python -m operator_core task "হিচাপ কৰক ৭ যোগ ৫"
+python -m operator_core task "7+5" --delay 15 --apply
+python -m operator_core history
+```
+
+Use two unsigned integers from 0 through 999 with +, -, * or /. Division must terminate within six places. English digit words and plus, minus, times and divided by are supported. Typed Assamese digits and যোগ, বিয়োগ, পূৰণ, হৰণ also work. Use an English Calculator display and decimal point. Unsupported formats can stop the task.
+
+Before input the runner requires zero and checks all needed controls. Zero alone cannot rule out a pending calculation. Each click requires two matching UIA positions and the original window identity. A moved control can settle before dispatch. For each step the runner checks CalculatorResults and compares recognized numeric OCR tokens within that display when available. Missing OCR tokens permit UIA alone. OCR conflicts stop execution. An unchanged display marks a step dispatched. Only a new expected final display counts as verified. For example 1*5 can return uncertain because the display already read 5 before equals. A verified result does not establish every intermediate operator was accepted. Inspect the display after interruption. Earlier clicks are retained. No automatic replay or undo. Chained receipts include step statuses and hashes. Short expressions may be guessed from their hashes.
+
+With a compatible dynamic-grammar English Vosk model, add `--commands` to the voice example below and say "seven plus five". This narrows the vocabulary and may still mishear speech. Unknown words and silence produce no plan. Speech only previews. Review the expression and issue a separate task command to apply.
 
 ## Supported commands
 
@@ -67,7 +84,7 @@ Use a non-sensitive test document in Notepad. Replace the exact title only if yo
 
 For a click, use `desktop click "exact visible label"` with the same window and delay options. Inspect and preview before applying. Input is restricted to Notepad and Calculator executables, or a System32 ApplicationFrameHost window with exactly one visible non-host process whose Windows package family is Microsoft.WindowsCalculator_8wekyb3d8bbwe; observation can inspect other explicitly chosen foreground windows. The application must be fully visible on the primary display. Typing is deliberately restricted to 120 printable ASCII characters and the current focused control. OCR labels may be missed or misread. The operator rejects duplicate labels and changed window identity; after typing has begun only a Notepad unsaved-document marker can change in the title, while the handle, PID, executable and bounds must remain identical. It refreshes a moved target once, and never retries a dispatched input. Move the mouse to a primary-screen corner to invoke PyAutoGUI's failsafe. No general mouse/keyboard access is available from the local model planner.
 
-`verified` for a desktop action means a newly visible expected OCR label was observed, not proof of a broader real-world outcome. Without an expectation the result is `dispatched`; if an action may have partly executed or the expected label cannot be observed, the result is `uncertain`. Do not auto-retry. Review the target window. Only screen hashes and hashed target/expectation are written to receipts; the inspect command prints recognized words locally. Screen images stay in memory and are not sent to a cloud service.
+`verified` for a desktop action means a new expected OCR label or native display value was observed, not proof of a broader real-world outcome. Without an expectation the result is `dispatched`; if an action may have partly executed or the expected label cannot be observed, the result is `uncertain`. Do not auto-retry. Review the target window. Only screen hashes and hashed target/expectation are written to receipts; the inspect command prints recognized words locally. Screen images stay in memory and are not sent to a cloud service.
 
 ## Offline speech preview
 
@@ -83,4 +100,4 @@ The advanced desktop and voice interfaces are currently CLI-based. The existing 
 
 ### Hybrid Calculator detection
 
-For numeric Calculator clicks, the optional Windows UI Automation adapter uses exact Calculator digit AutomationIds owned by the verified process. This avoids confusing displayed numbers with buttons. It refuses an unavailable or ambiguous button instead of clicking an OCR digit. The optional CalculatorResults accessibility name can verify a new numeric display. Install the updated desktop requirements before testing; UIA remains limited to Calculator digits and is not a general desktop accessibility engine.
+For numeric Calculator clicks, the optional Windows UI Automation adapter uses exact Calculator digit AutomationIds owned by the verified process. This avoids confusing displayed numbers with buttons. It refuses an unavailable or ambiguous button instead of clicking an OCR digit. The optional CalculatorResults accessibility name can verify a new numeric display. Install the updated desktop requirements before testing; UIA remains limited to Calculator digits and arithmetic controls and is not a general desktop accessibility engine.

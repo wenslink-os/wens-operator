@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+- Add deterministic English and Assamese arithmetic previews and bounded Windows Calculator click sequences.
+- Check the native display with optional OCR corroboration and record step outcomes. Stop on ambiguity or a changed window.
+- Add opt-in English Vosk command grammar and preview-only arithmetic plans.
+- Windows multi-step interaction and voice recognition accuracy require local validation.
+
 ## 0.2.4
 - Add optional Windows UI Automation for authenticated Calculator digit buttons with exact AutomationId, process, visible/enabled and client bounds checks.
 - Verify numeric Calculator output against its native display element, never an OCR keypad digit.
