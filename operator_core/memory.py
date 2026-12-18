@@ -26,3 +26,22 @@ def suggest(engine, query):
         except (OSError, UnicodeError):
             continue
     return [name for _,name in sorted(results,key=lambda x:(-x[0],x[1]))[:10]]
+
+
+def recent_runs(engine,limit=20):
+    """Persisted receipts are the only source. Never re-execute recorded actions."""
+    if type(limit) is not int or not 1<=limit<=100:
+        raise OperatorError("Limit must be 1 to 100.")
+    with engine.lock():
+        rows=engine.history()
+    grouped={}
+    for row in reversed(rows):
+        rid=row["run"]
+        if rid not in grouped:
+            if len(grouped)>=limit:
+                continue
+            grouped[rid]={"run":rid,"last_time_ns":row["time_ns"],"actions":[]}
+        grouped[rid]["actions"].append({"action":row["action"],"status":row["status"]})
+    for item in grouped.values():
+        item["actions"].reverse()
+    return list(grouped.values())

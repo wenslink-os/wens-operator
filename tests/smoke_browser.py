@@ -3,7 +3,7 @@ import unittest
 from threading import Event
 from playwright.sync_api import sync_playwright
 from operator_core.workflow import check_page
-from operator_core.form import fill_form
+from operator_core.form import fill_form, fill_fields
 
 
 class ChromiumSmoke(unittest.TestCase):
@@ -21,6 +21,13 @@ class ChromiumSmoke(unittest.TestCase):
                     status=200,content_type="text/html",body='<label for="n">Name</label><input id="n" type="text">'))
                 status,evidence=fill_form(page,"https://example.invalid/","Name","Demo",lambda:None)
                 self.assertEqual(status,"verified")
+                self.assertFalse(evidence["submitted"])
+                page.unroute("**/*")
+                page.route("**/*",lambda route:route.fulfill(
+                    status=200,content_type="text/html",body='<label for="n">Name</label><input id="n"><label for="c">City</label><input id="c">'))
+                status,evidence=fill_fields(page,"https://example.invalid/",{"Name":"Demo","City":"Demo City"},lambda:None)
+                self.assertEqual(status,"verified")
+                self.assertEqual(len(evidence["fields"]),2)
                 self.assertFalse(evidence["submitted"])
             finally:
                 browser.close()

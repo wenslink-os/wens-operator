@@ -1,6 +1,6 @@
-# WENS Operator v0.5.1
+# WENS Operator v0.6.0
 
-An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.5 adds Calculator window preparation, local workflow suggestions, optional Assamese speech preview and temporary form checks. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
+An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.6 adds natural-language workflow drafts, visible-app inventory, file search, multi-field browser checks and receipt-based auditing. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
 ## Quick start
 
@@ -50,6 +50,40 @@ python -m operator_core flow "note demo.txt: Hello" "check demo.txt" --apply
 - Browser verification is optional. Install with `python -m pip install -r requirements-browser.txt` then `python -m playwright install chromium --only-shell`. Try `verify page https://example.org/ Example Domain` or `পৃষ্ঠা পৰীক্ষা কৰক https://example.org/ Example Domain`. This uses a fresh headless Chromium page with scripts disabled, reads body text and checks a case-insensitive phrase. Only use trusted public pages. Requests may follow redirects. The browser does not share your signed-in session. Dynamic sites may fail. This is a text check, not verification of a transaction. The separate `open https://...` action uses your default browser.
 - Optional local checks on a graphical desktop: `python -m unittest discover -s tests -p smoke_dashboard.py -v` and `python -m unittest discover -s tests -p smoke_browser.py -v`. The browser test uses an intercepted fixture. These checks are separate from the default unit tests.
 
+## Version 0.6 workflow planning and verification
+
+Use **Draft** in the dashboard to convert supported natural-language aliases into an editable workflow. For example, enter `open the calculator and calculate eight times nine`, click Draft, review the two proposed actions, then approve. Typed Assamese commands continue to work. An unsupported request can optionally be passed to a trusted local model server. Only the user-entered request and bounded command instructions are sent. No receipt history or file contents are attached. Model output is validated and never executes from Draft.
+
+```powershell
+.\.venv\Scripts\python.exe -m operator_core draft "show my files"
+.\.venv\Scripts\python.exe -m operator_core draft "open the calculator and calculate eight times nine"
+.\.venv\Scripts\python.exe -m operator_core draft "your task description" --local-port 8080 --model local
+```
+
+The optional model uses the OpenAI-compatible chat-completions endpoint of your own server on `127.0.0.1`. A CPU-capable llama.cpp server with a small, instruction-tuned GGUF model is one option. Select a model and license appropriate to your use. WENS does not download models or launch servers. A small quantized model may reduce memory requirements, but RAM, speed and accuracy have not been benchmarked. The deterministic rules need no model. See [llama.cpp server documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server). Do not enter secrets into drafts.
+
+Additional commands:
+
+| Command | Behavior |
+|---|---|
+| `list apps` | Read-only Windows visible top-level window inventory, executable names only. Other apps are not controllable through this command. |
+| `verify app calculator` | Authenticate one visible Calculator without clicking or clearing it. |
+| `find files *.txt` | Filename pattern search within the workspace. |
+| `search text hello` | Search UTF-8 workspace files for matching text. Return names only. |
+| `inspect page https://example.org/` | Read page title and link count in a temporary headless browser. |
+| `fill fields https://example.org/ {"Name":"Demo","City":"Demo City"}` | On an authorized static form, preflight all unique fields, fill and verify up to ten text fields, then close the temporary session. No submission. |
+
+Search limits each scan to 1,000 entries, 200 matches and 256 KiB per text file. Truncation and skipped counts are reported. File management remains workspace-only and non-overwriting. The browser uses the same isolated read-only-navigation and no-script restrictions as v0.5. Only explicitly approved HTTPS destinations should be used.
+
+The workflow runner validates the persisted receipt chain and rechecks file hashes after execution. **Audit last run** and CLI audit recheck recorded files without replaying anything. Application dispatch is still reported separately from verification. A previous Calculator receipt does not prove the current display, and the unkeyed receipt chain is not protection against an attacker who can rewrite the entire log.
+
+```powershell
+.\.venv\Scripts\python.exe -m operator_core runs --limit 10
+.\.venv\Scripts\python.exe -m operator_core audit
+```
+
+Runs are grouped from persistent local receipts. Reopening saved workflows or using Draft never authorizes execution. Optional desktop, browser, and voice features still require their respective dependencies. The Windows installer build is regenerated per release, and the local AI server is not bundled.
+
 ## Version 0.5 additions
 
 - Calculator workflow preparation tries only one visible, non-minimized authenticated Calculator. It may move the window inside the primary screen, focus it and **clear the current calculation**. Review this before approval. A denied focus request requires user focus. No input is sent to an ambiguous window. Once any input is dispatched, no automatic replay occurs. The standalone `task` CLI still uses manual preparation.
@@ -78,7 +112,7 @@ From a Windows checkout with an existing virtual environment:
 
 This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.5.1`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.6.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 

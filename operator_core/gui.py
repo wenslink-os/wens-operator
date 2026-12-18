@@ -71,6 +71,7 @@ class Dashboard:
         self.editor.bind("<<Modified>>", self.changed)
         row = self.row(left)
         self.button(row,"Preview", self.preview,BLUE).pack(side="left")
+        self.button(row,"Draft",self.make_draft).pack(side="left",padx=(6,0))
         self.run_button = self.button(row,"Approve & run", self.run,"#087760",track=False)
         self.run_button.pack(side="left",padx=8)
         self.run_button.config(state="disabled")
@@ -95,6 +96,7 @@ class Dashboard:
         row = self.row(right)
         self.label(row,"Activity",15,INK,True).pack(side="left")
         self.button(row,"Receipts",self.history).pack(side="right")
+        self.button(row,"Audit last run",self.audit_last).pack(side="right",padx=5)
         self.output = self.textbox(right,12)
         self.output.config(state="disabled")
         self.show("Select Preview to review the steps.\n\nExample workflow\n\nopen calculator\ncalculate seven plus five\nlist files\n\nStop cancels pending actions. Completed actions remain.")
@@ -221,6 +223,17 @@ class Dashboard:
             if kind=="error":
                 self.state.set("Stopped" if self.stop.is_set() else "Error")
                 self.show(value,True)
+            elif "draft" in value:
+                if self.stop.is_set():
+                    self.state.set("Stopped")
+                    self.show("Draft discarded.")
+                else:
+                    self.replace(value["draft"])
+                    self.preview()
+                    self.show("Draft route: "+value["route"]+" · Review before approval.",True)
+            elif "receipt_chain" in value:
+                self.state.set(value["status"].replace("_"," ").title())
+                self.show(json.dumps(value,ensure_ascii=False,indent=2))
             elif "transcript" in value:
                 if self.stop.is_set() or not value.get("plan"):
                     self.state.set("Stopped" if self.stop.is_set() else "No command")
@@ -232,9 +245,40 @@ class Dashboard:
                 self.state.set(value["status"].title())
                 self.show(value.get("reason",value["status"].upper()),True)
                 for record in value["receipts"]:
-                    if record["action"]=="list_files":
-                        self.show("\n".join(record["evidence"].get("names",[])) or "No files",True)
+                    if record["action"] in ("list_files","find_files","search_text"):
+                        self.show("\n".join(record["evidence"].get("names",[])) or "No matching files",True)
+                    elif record["action"] in ("list_apps","inspect_page"):
+                        self.show(json.dumps(record["evidence"],ensure_ascii=False,indent=2),True)
+                if "verification" in value:
+                    v=value["verification"]
+                    self.show("Receipt chain: "+v.get("receipt_chain","unverified"),True)
+                    self.show(f"Verified steps: {v.get('verified_steps',0)} · Dispatch only: {v.get('dispatch_only_steps',0)}",True)
         self.root.after(75,self.poll)
+
+    def make_draft(self):
+        from .draft import draft
+        from .core import OperatorError
+        self.invalidate()
+        text=self.source()
+        try:
+            value=draft(text)
+        except OperatorError:
+            port=simpledialog.askinteger("Optional local AI","Rules did not match. Enter the port of your trusted local model server, or cancel.",minvalue=1,maxvalue=65535)
+            if port is None:
+                self.show("No draft generated. Use supported commands or a trusted local model.")
+                return
+            model=simpledialog.askstring("Local AI model","Model name used by your local server:",initialvalue="local")
+            if model is None:
+                return
+            self.start(lambda:draft(text,port,model),"Generating local draft")
+        else:
+            self.replace(value["draft"])
+            self.preview()
+            self.show("Draft route: rules · Review before approval.",True)
+
+    def audit_last(self):
+        from .audit import audit_run
+        self.start(lambda:audit_run(self.engine),"Checking recorded file outcomes")
 
     def folder(self):
         folder=filedialog.askdirectory(title="Select local speech model")

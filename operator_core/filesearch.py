@@ -1,0 +1,39 @@
+"""Bounded, read-only workspace search."""
+import fnmatch
+import os
+from .core import OperatorError
+
+
+def search(engine, query, *, content=False, checkpoint=lambda:None):
+    results=[]; scanned=0; skipped=0; truncated=False
+    with os.scandir(engine.files) as entries:
+        for entry in entries:
+            checkpoint()
+            if scanned>=1000:
+                truncated=True
+                break
+            scanned+=1
+            if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                continue
+            if content:
+                try:
+                    if entry.stat(follow_symlinks=False).st_size>262144:
+                        skipped+=1
+                        continue
+                    with open(entry.path,"rb") as f:
+                        raw=f.read(262145)
+                    if len(raw)>262144 or b"\0" in raw:
+                        skipped+=1
+                        continue
+                    matched=query.casefold() in raw.decode("utf-8").casefold()
+                except (OSError,UnicodeError):
+                    skipped+=1
+                    continue
+            else:
+                matched=fnmatch.fnmatchcase(entry.name.casefold(),query.casefold())
+            if matched:
+                results.append(entry.name)
+                if len(results)>=200:
+                    truncated=True
+                    break
+    return {"names":sorted(results,key=str.casefold),"scanned":scanned,"skipped":skipped,"truncated":truncated}

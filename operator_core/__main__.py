@@ -15,6 +15,14 @@ def main():
     flow=sub.add_parser('flow', help='Preview or run a reviewed sequence of commands')
     flow.add_argument('lines',nargs='+',help='One command per argument')
     flow.add_argument('--apply',action='store_true')
+    draft=sub.add_parser('draft',help='Propose a workflow without executing')
+    draft.add_argument('request')
+    draft.add_argument('--local-port',type=int)
+    draft.add_argument('--model',default='local')
+    audit=sub.add_parser('audit',help='Verify receipt chain and recorded workspace file hashes')
+    audit.add_argument('--run')
+    runs=sub.add_parser('runs',help='List summaries of persistent workflow receipts')
+    runs.add_argument('--limit',type=int,default=20)
     desktop=sub.add_parser('desktop')
     desktop.add_argument('action',choices=['inspect','click','type'])
     desktop.add_argument('target',nargs='?',default='')
@@ -47,6 +55,15 @@ def main():
         if args.mode=='flow':
             from .workflow import run_flow
             result=run_flow(engine,'\n'.join(args.lines),approved=args.apply,emit=lambda m:print(m,file=sys.stderr,flush=True))
+        elif args.mode=='draft':
+            from .draft import draft
+            result=draft(args.request,args.local_port,args.model)
+        elif args.mode=='runs':
+            from .memory import recent_runs
+            result={'status':'observed','runs':recent_runs(engine,args.limit)}
+        elif args.mode=='audit':
+            from .audit import audit_run
+            result=audit_run(engine,args.run)
         elif args.mode=='run':
             plan,route,tokens=plan_command(args.command,args.local_port,args.model)
             if route=='local-model' and args.apply: raise OperatorError('Model-generated plans must be reviewed first. Copy the preview JSON plan into a separate run with --apply.')
@@ -67,7 +84,7 @@ def main():
         elif args.mode=='rollback': result=engine.rollback(args.run,approved=args.apply)
         else:
             with engine.lock(): result={'status':'verified','receipts':engine.history()}
-        print(json.dumps(result,ensure_ascii=False,indent=2)); return int(result['status'] in ('failed','uncertain','stopped'))
+        print(json.dumps(result,ensure_ascii=False,indent=2)); return int(result['status'] in ('failed','uncertain','stopped','review_required'))
     except (OperatorError,OSError,ImportError,ValueError) as e:
         print(f'Error: {e}',file=sys.stderr); return 1
 if __name__=='__main__': raise SystemExit(main())

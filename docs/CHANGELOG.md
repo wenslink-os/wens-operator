@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+- Add deterministic natural-language drafts and opt-in bounded loopback model proposals.
+- Add read-only visible-app inventory, Calculator identity verification, workspace filename/text search and multi-field temporary browser checks.
+- Add automatic receipt-chain and file-hash checks, persistent run summaries and dashboard audit.
+- Windows GUI/browser/installer and real local model integration require physical-machine or CI validation.
+
 ## 0.5.1
 - Fix queued Tk modification events invalidating the unchanged startup preview. Preserve invalidation on actual edits.
 - Frozen self-test checks startup preview and edit invalidation, writes a diagnostic report and exits without an error dialog. Build waits at most 90 seconds for the smoke test.

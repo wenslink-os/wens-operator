@@ -22,6 +22,11 @@ class DashboardSmoke(unittest.TestCase):
             root.update()
             self.assertIsNone(view.reviewed)
             self.assertEqual(view.run_button["state"],"disabled")
+            view.replace("show my files")
+            view.make_draft()
+            root.update()
+            self.assertEqual(view.reviewed,"list files")
+            self.assertEqual(view.engine.history(),[])
 
 
     def test_review_edit_run(self):

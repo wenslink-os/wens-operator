@@ -1,0 +1,89 @@
+"""Local-only natural language proposal. A draft can never execute."""
+import json
+import re
+import urllib.request
+from .core import OperatorError
+from .planner import NoRedirect
+from .workflow import compile_flow
+
+SYSTEM = """Return only a JSON array of 1 to 20 single-line commands. Supported commands:
+open calculator
+open editor
+calculate 8*9
+list files
+list apps
+verify app calculator
+note demo.txt: text
+check demo.txt
+copy file demo.txt backup.txt
+find files *.txt
+search text phrase
+open https://example.org/
+inspect page https://example.org/
+verify page https://example.org/ Example Domain
+fill form https://example.org/ {"label":"Name","value":"Demo"}
+fill fields https://example.org/ {"Name":"Demo","City":"Demo City"}
+No shell, scripts, arbitrary apps, deletion, login, submission, or sensitive fields.
+Use filenames without paths. If impossible return []. Do not invent URLs or content.
+Every proposed action will be reviewed by the user."""
+
+
+def _rule(text):
+    # Natural-language aliases are deliberately bounded and never discard extra clauses.
+    aliases = {
+        "show my files":"list files", "show workspace files":"list files",
+        "show running applications":"list apps", "which apps are open":"list apps",
+        "মোৰ ফাইলসমূহ দেখুৱাওক":"list files", "খোলা এপসমূহ দেখুৱাওক":"list apps",
+        "open notepad":"open editor", "launch calculator":"open calculator",
+    }
+    exact=aliases.get(text.casefold().rstrip("?"))
+    if exact:
+        return exact
+    m=re.fullmatch(r"(?:please )?open (?:the )?calculator and calculate (.+)",text,re.I)
+    if m:
+        return "open calculator\ncalculate "+m[1]
+    m=re.fullmatch(r"(?:please )?find (?:all )?files (?:matching|named) (\S+)",text,re.I)
+    if m:
+        return "find files "+m[1]
+    m=re.fullmatch(r"(?:please )?create (?:a )?file (\S+) (?:containing|with text) (.+)",text,re.I)
+    if m:
+        return "note "+m[1]+": "+m[2]
+    return text
+
+
+def draft(text, port=None, model="local"):
+    if not isinstance(text,str) or not text.strip() or len(text.encode("utf-8"))>8192:
+        raise OperatorError("Use a request up to 8 KiB.")
+    command=_rule(text.strip())
+    try:
+        plan=compile_flow(command)
+        return {"status":"preview","draft":command,"plan":plan,"route":"rules","model_tokens":0,"side_effects":False}
+    except OperatorError:
+        if port is None or text.lstrip().startswith("["):
+            raise
+    if type(port) is not int or not 1<=port<=65535 or not isinstance(model,str) or not 1<=len(model)<=128:
+        raise OperatorError("Invalid local model settings.")
+    body=json.dumps({"model":model,"temperature":0,"max_tokens":768,"messages":[
+        {"role":"system","content":SYSTEM},{"role":"user","content":text}]}).encode("utf-8")
+    req=urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",data=body,
+                               headers={"Content-Type":"application/json"},method="POST")
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    try:
+        with opener.open(req,timeout=30) as response:
+            raw=response.read(262145)
+        if len(raw)>262144:
+            raise OperatorError("Local model reply is too large.")
+        answer=json.loads(raw)
+        lines=json.loads(answer["choices"][0]["message"]["content"])
+        if (type(lines) is not list or not 1<=len(lines)<=20 or
+                any(type(line) is not str or not line.strip() or "\n" in line or "\r" in line or
+                    line.lstrip().startswith("[") for line in lines)):
+            raise OperatorError("Model must return a bounded array of command lines.")
+        command="\n".join(lines)
+        plan=compile_flow(command)
+        usage=answer.get("usage") or {}
+        count=usage.get("total_tokens") if isinstance(usage,dict) else None
+        return {"status":"preview","draft":command,"plan":plan,"route":"local-model",
+                "model_tokens":count if type(count) is int and count>=0 else None,"side_effects":False}
+    except (OSError,ValueError,TypeError,KeyError,IndexError) as exc:
+        raise OperatorError("Local model unavailable or invalid response.") from exc

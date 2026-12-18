@@ -64,6 +64,19 @@ test_form_reject_redirect (test_release050.NewFeatures.test_form_reject_redirect
 test_missing_clear_never_clicks (test_release050.NewFeatures.test_missing_clear_never_clicks) ... ok
 test_saved_suggestions (test_release050.NewFeatures.test_saved_suggestions) ... ok
 test_unique_window (test_release050.NewFeatures.test_unique_window) ... ok
+test_dispatch_not_verified (test_release060.Release060.test_dispatch_not_verified) ... ok
+test_file_search_and_persistent_audit (test_release060.Release060.test_file_search_and_persistent_audit) ... ok
+test_inventory_no_execute (test_release060.Release060.test_inventory_no_execute) ... ok
+test_model_response_and_reject (test_release060.Release060.test_model_response_and_reject) ... ok
+test_multi_field_preflight (test_release060.Release060.test_multi_field_preflight) ... ok
+test_multi_field_verify (test_release060.Release060.test_multi_field_verify) ... ok
+test_natural_file (test_release060.Release060.test_natural_file) ... ok
+test_natural_math (test_release060.Release060.test_natural_math) ... ok
+test_path_and_form_validation (test_release060.Release060.test_path_and_form_validation) ... ok
+test_preview_all_new_commands (test_release060.Release060.test_preview_all_new_commands) ... ok
+test_reject_changed_before_final_verification (test_release060.Release060.test_reject_changed_before_final_verification) ... ok
+test_rule_does_not_discard_unsupported_tail (test_release060.Release060.test_rule_does_not_discard_unsupported_tail) ... ok
+test_tampering_detected (test_release060.Release060.test_tampering_detected) ... ok
 test_conflicting_ocr_stops (test_tasks.TaskTests.test_conflicting_ocr_stops) ... ok
 test_crosscheck (test_tasks.TaskTests.test_crosscheck) ... ok
 test_error_after_possible_input (test_tasks.TaskTests.test_error_after_possible_input) ... ok
@@ -104,6 +117,6 @@ test_uncertain_blocks_followup (test_workflow.Workflows.test_uncertain_blocks_fo
 test_voice_cancel (test_workflow.Workflows.test_voice_cancel) ... ok
 
 ----------------------------------------------------------------------
-Ran 103 tests in 1.279s
+Ran 116 tests in 1.700s
 
 OK

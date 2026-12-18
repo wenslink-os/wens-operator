@@ -9,6 +9,9 @@ from urllib.parse import urlsplit
 from .core import OperatorError, name_ok, parse_command, validate
 from .desktop import WindowsBackend, sha, window_key
 from .tasks import perform_task, plan_task, target, screen
+from .inventory import visible_apps
+from .filesearch import search
+from .audit import verify_receipts
 
 
 def compile_flow(text):
@@ -25,7 +28,41 @@ def compile_flow(text):
             match = re.fullmatch(r"(?:verify page|পৃষ্ঠা পৰীক্ষা কৰক) (\S+) (.+)", line, re.I)
             copy = re.fullmatch(r"(?:copy file|ফাইল কপি কৰক) (\S+) (\S+)",line,re.I)
             form = re.fullmatch(r"fill form (\S+) (.+)",line,re.I)
-            if copy:
+            multi = re.fullmatch(r"fill fields (\S+) (.+)",line,re.I)
+            find = re.fullmatch(r"(?:find files|ফাইল বিচাৰক) (\S+)",line,re.I)
+            search_text = re.fullmatch(r"(?:search text|লিখনী বিচাৰক) (.+)",line,re.I)
+            inspect = re.fullmatch(r"inspect page (\S+)",line,re.I)
+            if line.casefold() in ("list apps","খোলা এপসমূহ দেখুৱাওক"):
+                actions.append({"action":"list_apps"})
+            elif line.casefold()=="verify app calculator":
+                actions.append({"action":"verify_calculator"})
+            elif find:
+                pattern=find[1]
+                if not re.fullmatch(r"[A-Za-z0-9_.*? -]{1,100}",pattern):
+                    raise OperatorError("Use a simple filename pattern without paths.")
+                actions.append({"action":"find_files","query":pattern})
+            elif search_text:
+                phrase=search_text[1].strip()
+                if not 1<=len(phrase)<=160:
+                    raise OperatorError("Search text must be 1 to 160 characters.")
+                actions.append({"action":"search_text","query":phrase})
+            elif inspect:
+                url=inspect[1]
+                validate([{"action":"open_url","url":url}])
+                if "\\" in url or urlsplit(url).port not in (None,443):
+                    raise OperatorError("Use an exact HTTPS URL.")
+                actions.append({"action":"inspect_page","url":url})
+            elif multi:
+                url,payload=multi.groups()
+                validate([{"action":"open_url","url":url}])
+                values=json.loads(payload)
+                if ("\\" in url or urlsplit(url).port not in (None,443) or
+                    type(values) is not dict or not 1<=len(values)<=10 or
+                    any(type(v) is not str or not 1<=len(k)<=120 or len(v)>500
+                        for k,v in values.items())):
+                    raise OperatorError("Provide 1–10 exact label/value strings.")
+                actions.append({"action":"fill_fields","url":url,"values":values})
+            elif copy:
                 source,dest=map(name_ok,copy.groups())
                 if source.casefold()==dest.casefold():
                     raise OperatorError("Source and destination must differ.")
@@ -104,7 +141,7 @@ def check_page(page, url, phrase, stop):
                         "phrase_sha256":sha(phrase), "http_status":reply.status}
 
 
-def browse(url, phrase, stop, form=None):
+def browse(url, phrase, stop, form=None, inspect=False):
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
@@ -124,7 +161,18 @@ def browse(url, phrase, stop, form=None):
                     else:
                         route.abort()
                 page.route("**/*", route_request)
+                if inspect:
+                    guard(stop)
+                    response=page.goto(url,wait_until="domcontentloaded",timeout=12000)
+                    guard(stop)
+                    if not response or not response.ok or urlsplit(page.url).scheme!="https":
+                        raise OperatorError("Page failed to load.")
+                    return "verified",{"title":page.title()[:200],"links":page.locator("a[href]").count(),
+                                       "final_url_sha256":sha(page.url),"http_status":response.status}
                 if form is not None:
+                    if "values" in form:
+                        from .form import fill_fields
+                        return fill_fields(page,url,form["values"],lambda:guard(stop))
                     from .form import fill_form
                     return fill_form(page,url,form["label"],form["value"],lambda:guard(stop))
                 return check_page(page, url, phrase, stop)
@@ -224,8 +272,18 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
                     status, evidence = calculate(item["plan"], stop, emit, delay)
                 elif action == "verify_page":
                     status, evidence = browse(item["url"], item["phrase"], stop)
-                elif action == "fill_form":
+                elif action in ("fill_form","fill_fields"):
                     status, evidence = browse(item["url"],None,stop,form=item)
+                elif action == "inspect_page":
+                    status,evidence=browse(item["url"],None,stop,inspect=True)
+                elif action == "list_apps":
+                    status,evidence="verified",visible_apps()
+                elif action == "verify_calculator":
+                    window=WindowsBackend("Calculator","tesseract","eng").find_calculator()
+                    status,evidence="verified",{"executable":window.executable,"package":window.hosted_package}
+                elif action in ("find_files","search_text"):
+                    status,evidence="verified",search(engine,item["query"],content=action=="search_text",
+                                                      checkpoint=lambda:guard(stop))
                 elif action == "copy_file":
                     status, evidence = copy_file(engine,item,stop)
                 else:
@@ -233,7 +291,7 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
             except Stopped as exc:
                 status, evidence = "stopped", {"reason":str(exc)}
             except Exception as exc:
-                status = "uncertain" if action in ("open_app","open_url","write_note","calculate","copy_file","fill_form") else "failed"
+                status = "uncertain" if action in ("open_app","open_url","write_note","calculate","copy_file","fill_form","fill_fields") else "failed"
                 evidence = {"reason":str(exc) if isinstance(exc, OperatorError) else type(exc).__name__}
             try:
                 receipts.append(engine.record(run, action, status, evidence))
@@ -249,4 +307,17 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
             if stop.is_set() and index < len(plan):
                 outcome = "stopped"
                 break
-    return {"run":run, "status":outcome, "receipts":receipts}
+        # Recheck durable file outcomes and the chain before reporting completion.
+        try:
+            current=engine.history()
+            persisted=[r for r in current if r["run"]==run]
+            if persisted!=receipts:
+                raise OperatorError("Receipt mismatch.")
+            verification=verify_receipts(engine,persisted)
+            verification["receipt_chain"]="valid"
+            if not verification["files_intact"] and outcome in ("verified","dispatched"):
+                outcome="uncertain"
+        except (OSError,OperatorError):
+            outcome="uncertain"
+            verification={"receipt_chain":"unverified"}
+    return {"run":run, "status":outcome, "receipts":receipts,"verification":verification}
