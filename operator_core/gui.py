@@ -34,6 +34,8 @@ class Dashboard:
         self.stop = threading.Event()
         self.busy = False
         self.reviewed = None
+        self.pending_source = None
+        self.last_recordable = None
         self.model = tk.StringVar()
         self.device = tk.StringVar()
         self.speech = tk.StringVar(value="English")
@@ -97,6 +99,22 @@ class Dashboard:
         self.label(row,"Activity",15,INK,True).pack(side="left")
         self.button(row,"Receipts",self.history).pack(side="right")
         self.button(row,"Audit last run",self.audit_last).pack(side="right",padx=5)
+        tools = tk.Menubutton(row,text="Tools",bg=INK,fg="white",font=("Segoe UI",10,"bold"),
+                              padx=10,pady=6,relief="flat",direction="below")
+        menu = tk.Menu(tools,tearoff=False)
+        for title, command in (
+            ("Record last complete workflow", self.record_last),
+            ("Load a recording", self.load_recording),
+            ("Schedule reviewed workflow", self.schedule_reviewed),
+            ("List schedules", self.schedule_list),
+            ("Run one due job", self.schedule_due),
+            ("Cancel pending job", self.cancel_job),
+            ("System resources", self.resources),
+            ("Recorded outcomes", self.outcomes)):
+            menu.add_command(label=title,command=command)
+        tools.configure(menu=menu)
+        tools.pack(side="right")
+        self.controls.append(tools)
         self.output = self.textbox(right,12)
         self.output.config(state="disabled")
         self.show("Select Preview to review the steps.\n\nExample workflow\n\nopen calculator\ncalculate seven plus five\nlist files\n\nStop cancels pending actions. Completed actions remain.")
@@ -194,6 +212,8 @@ class Dashboard:
         text=self.source()
         if self.busy or text!=self.reviewed:
             return
+        self.pending_source=text
+        self.last_recordable=None
         self.start(lambda:run_flow(self.engine,text,approved=True,stop=self.stop,
                     emit=lambda msg:self.events.put(("step",msg))),"Running")
 
@@ -215,6 +235,10 @@ class Dashboard:
             if kind=="step":
                 self.show(value,True)
                 continue
+            source,self.pending_source=self.pending_source,None
+            if (source is not None and kind=="done" and value.get("status") in ("verified","dispatched")
+                    and value.get("verification",{}).get("receipt_chain")=="valid"):
+                self.last_recordable=(source,value["run"])
             self.busy=False
             self.editor.config(state="normal")
             self.halt.config(state="disabled")
@@ -231,7 +255,7 @@ class Dashboard:
                     self.replace(value["draft"])
                     self.preview()
                     self.show("Draft route: "+value["route"]+" · Review before approval.",True)
-            elif "receipt_chain" in value:
+            elif "receipt_chain" in value or ("receipts" not in value and "transcript" not in value):
                 self.state.set(value["status"].replace("_"," ").title())
                 self.show(json.dumps(value,ensure_ascii=False,indent=2))
             elif "transcript" in value:
@@ -275,6 +299,68 @@ class Dashboard:
             self.replace(value["draft"])
             self.preview()
             self.show("Draft route: rules · Review before approval.",True)
+
+    def record_last(self):
+        from .operations import record_flow
+        if self.last_recordable is None:
+            return messagebox.showerror("Recording","Run a complete reviewed workflow first.")
+        name=simpledialog.askstring("Record workflow","Name (ASCII). Source is stored in plain text. Do not record secrets.")
+        if name:
+            source,run=self.last_recordable
+            self.start(lambda:record_flow(self.engine,name,source,run,approved=True),"Recording workflow")
+
+    def load_recording(self):
+        from .operations import recordings,recording_source
+        try:
+            names=recordings(self.engine)
+            if not names:
+                return self.show("No recordings.")
+            name=simpledialog.askstring("Load recording","Choose a name to replace the editor:\n"+", ".join(names[:30]))
+            if name:
+                self.replace(recording_source(self.engine,name))
+                self.preview()
+        except Exception as exc:
+            messagebox.showerror("Recording",str(exc))
+
+    def schedule_reviewed(self):
+        from .operations import schedule_add
+        source=self.source()
+        if source!=self.reviewed:
+            return messagebox.showerror("Schedule","Preview the workflow first.")
+        name=simpledialog.askstring("Schedule","Unique name (ASCII). Read-only commands only.")
+        if not name:
+            return
+        at=simpledialog.askstring("Schedule","ISO date/time with timezone offset, e.g. 2026-12-19T09:00:00+05:30")
+        if not at:
+            return
+        try:
+            plan=schedule_add(self.engine,name,at,source)
+            if messagebox.askyesno("Approve schedule","Run this read-only workflow once when a scheduler is active?\n"+plan["due_utc"]):
+                self.start(lambda:schedule_add(self.engine,name,at,source,approved=True),"Saving schedule")
+        except Exception as exc:
+            messagebox.showerror("Schedule",str(exc))
+
+    def schedule_list(self):
+        from .operations import schedules
+        self.start(lambda:{"status":"observed","jobs":schedules(self.engine)},"Reading schedules")
+
+    def schedule_due(self):
+        from .operations import schedule_tick
+        self.start(lambda:schedule_tick(self.engine,stop=self.stop),"Checking due jobs")
+
+    def cancel_job(self):
+        from .operations import schedule_cancel
+        name=simpledialog.askstring("Cancel schedule","Name of pending job")
+        if name and messagebox.askyesno("Cancel schedule","Cancel this pending job?"):
+            self.start(lambda:schedule_cancel(self.engine,name,approved=True),"Cancelling schedule")
+
+    def resources(self):
+        from .resources import snapshot
+        self.start(lambda:snapshot(self.engine.root),"Reading system resources")
+
+    def outcomes(self):
+        from .operations import outcomes
+        self.start(lambda:outcomes(self.engine),"Reading verified receipt outcomes")
 
     def audit_last(self):
         from .audit import audit_run

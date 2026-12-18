@@ -1,4 +1,4 @@
-# WENS Operator v0.6.0
+# WENS Operator v0.7.0
 
 An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.6 adds natural-language workflow drafts, visible-app inventory, file search, multi-field browser checks and receipt-based auditing. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
@@ -112,7 +112,7 @@ From a Windows checkout with an existing virtual environment:
 
 This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.6.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.7.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 
@@ -199,3 +199,45 @@ The dashboard supports reviewed workflows and offline voice input. Standalone de
 ### Hybrid Calculator detection
 
 For numeric Calculator clicks, the optional Windows UI Automation adapter uses exact Calculator digit AutomationIds owned by the verified process. This avoids confusing displayed numbers with buttons. It refuses an unavailable or ambiguous button instead of clicking an OCR digit. The optional CalculatorResults accessibility name can verify a new numeric display. Install the updated desktop requirements before testing; UIA remains limited to Calculator digits and arithmetic controls and is not a general desktop accessibility engine.
+
+## v0.7.0: recordings, schedules and system awareness
+
+The dashboard **Tools** menu provides recording, schedule management, system resources and recorded outcome summaries. All commands below run in the repository using Python 3.11+.
+
+### Workflow recordings
+
+Run a reviewed workflow, then in Tools choose **Record last complete workflow**. The recording binds exact source text and its compiled plan to the originating receipt hashes. **Load a recording** opens a fresh preview; it never applies actions automatically. Only complete verified or dispatched v0.7.0 workflow runs can be recorded. A dispatch receipt is not evidence that an application opened successfully.
+
+CLI example (substitute the actual run ID):
+```powershell
+.\.venv\Scripts\python.exe -m operator_core flow "list files" --apply
+.\.venv\Scripts\python.exe -m operator_core record inventory "list files" --run RUN_ID --apply
+.\.venv\Scripts\python.exe -m operator_core recordings
+.\.venv\Scripts\python.exe -m operator_core replay inventory
+.\.venv\Scripts\python.exe -m operator_core replay inventory --apply
+```
+Recording preserves command text, not mouse positions, keystrokes or screen recordings. It can contain user-entered data in plain text; do not record secrets. Replay may fail when a destination file already exists; no automatic overwrite or retry occurs.
+
+### One-shot read-only schedules
+
+Preview the workflow before scheduling it using Tools. The scheduler accepts only `list files`, `find files`, `search text` and `list apps`. Use a unique job name and a timestamp with a timezone offset. The dashboard can run one due job on demand; to run due jobs automatically, keep a CLI watcher running. No background service or startup task is installed.
+
+```powershell
+$at = (Get-Date).AddMinutes(1).ToString("yyyy-MM-ddTHH:mm:sszzz")
+.\.venv\Scripts\python.exe -m operator_core schedule add inventory "list files" --at $at
+.\.venv\Scripts\python.exe -m operator_core schedule add inventory "list files" --at $at --apply
+.\.venv\Scripts\python.exe -m operator_core schedule watch --interval 5
+```
+
+Press Ctrl+C to stop the watcher. Use `schedule list`, `schedule tick` or `schedule cancel inventory --apply` separately. Due jobs are claimed before execution and are never automatically retried; an interrupted `running` job needs manual review. A pending job executes on the next watcher start if overdue. The schedule is local to the workspace, and running jobs cannot be cancelled with the pending-job cancellation command. Job names cannot be reused.
+
+### Resource and outcome observations
+
+```powershell
+.\.venv\Scripts\python.exe -m operator_core resources
+.\.venv\Scripts\python.exe -m operator_core outcomes --limit 20
+```
+
+Resource snapshots report logical CPUs, system RAM when supported, and workspace disk space. Optional loopback AI drafts are refused if known available system RAM falls below 512 MiB; this is a conservative guard, not a model-fit guarantee. No model is downloaded or started automatically. Unknown RAM is reported explicitly. The outcome view counts recorded verified, dispatched and other step statuses, not a benchmark or current-state guarantee. Use the existing `audit` command to recheck file hashes.
+
+Windows-only `open paint` and `open workspace` dispatch allowlisted apps without arbitrary shell commands; opening the workspace directs Explorer to its files folder. Failures include review guidance, never automatic input retries. No new UI manipulation of Paint or Explorer is claimed. Record/schedule metadata depends on local workspace access controls; hashes are integrity checks, not signatures against a malicious local account. Physical Windows GUI, installer and new app launch validation remain required.

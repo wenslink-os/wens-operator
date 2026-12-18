@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+- Add explicit receipt-bound workflow recordings and preview-first replay.
+- Add persistent one-shot read-only scheduling, manual due-job execution and opt-in CLI watcher.
+- Add resource snapshots, a low-memory local draft guard, receipt outcome counts and conservative recovery guidance.
+- Add allowlisted Windows Paint and workspace Explorer dispatch.
+- New Windows app launches, GUI and frozen installer require Windows validation.
+
 ## 0.6.0
 - Add deterministic natural-language drafts and opt-in bounded loopback model proposals.
 - Add read-only visible-app inventory, Calculator identity verification, workspace filename/text search and multi-field temporary browser checks.

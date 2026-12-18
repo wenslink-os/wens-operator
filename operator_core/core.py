@@ -37,7 +37,7 @@ def validate(plan):
             try: p = urlsplit(url)
             except ValueError as e: raise OperatorError('Invalid URL.') from e
             if p.scheme != 'https' or not p.hostname or p.username or p.password: raise OperatorError('Only HTTPS URLs without credentials are allowed.')
-        if a == 'open_app' and item['app'] not in ('editor','calculator'): raise OperatorError('Only editor and calculator are allowlisted.')
+        if a == 'open_app' and item['app'] not in ('editor','calculator','paint','workspace'): raise OperatorError('Only editor, calculator, paint and workspace are allowlisted.')
     return plan
 
 def parse_command(command):
@@ -54,6 +54,8 @@ def parse_command(command):
     if m: return validate([{'action':'open_url','url':m[1]}])
     if command.casefold() in ('open editor','সম্পাদক খোলক'): return [{'action':'open_app','app':'editor'}]
     if command.casefold() in ('open calculator','গণকযন্ত্ৰ খোলক'): return [{'action':'open_app','app':'calculator'}]
+    if command.casefold() in ('open paint','পেইণ্ট খোলক'): return [{'action':'open_app','app':'paint'}]
+    if command.casefold() in ('open workspace','কৰ্মক্ষেত্ৰ খোলক'): return [{'action':'open_app','app':'workspace'}]
     raise OperatorError('Unsupported command. Use note, check, list files, open https://, open editor, or a JSON plan.')
 
 class Engine:
@@ -123,7 +125,11 @@ class Engine:
         if a=='open_app':
             commands={'win32':{'editor':['notepad.exe'],'calculator':['calc.exe']},'darwin':{'editor':['open','-a','TextEdit'],'calculator':['open','-a','Calculator']},'linux':{'editor':['xdg-open',str(self.files)],'calculator':['gnome-calculator']}}
             cmd=commands.get(sys.platform,{}).get(item['app'])
-            if not cmd: raise OperatorError('Unsupported desktop.')
+            if sys.platform=='win32' and item['app'] in ('paint','workspace'):
+                system=Path(os.environ.get("SystemRoot", r"C:\Windows"))
+                cmd=([str(system/"System32"/"mspaint.exe")] if item['app']=='paint'
+                     else [str(system/"explorer.exe"),str(self.files)])
+            if not cmd: raise OperatorError('Unsupported desktop or app.')
             if sys.platform=='linux' and item['app']=='editor':
                 import shutil
                 cmd=next(([x] for x in ('gedit','kate','mousepad','xed') if shutil.which(x)),None)

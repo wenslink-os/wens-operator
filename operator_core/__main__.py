@@ -23,6 +23,22 @@ def main():
     audit.add_argument('--run')
     runs=sub.add_parser('runs',help='List summaries of persistent workflow receipts')
     runs.add_argument('--limit',type=int,default=20)
+    sub.add_parser('resources',help='Observe available system RAM and workspace disk')
+    outcome=sub.add_parser('outcomes',help='Summarize verified receipt statuses')
+    outcome.add_argument('--limit',type=int,default=20)
+    rec=sub.add_parser('record',help='Save a complete workflow bound to its actual receipts')
+    rec.add_argument('name'); rec.add_argument('--run',required=True)
+    rec.add_argument('lines',nargs='+'); rec.add_argument('--apply',action='store_true')
+    sub.add_parser('recordings')
+    replay=sub.add_parser('replay',help='Preview or explicitly apply a saved recording')
+    replay.add_argument('name'); replay.add_argument('--apply',action='store_true')
+    sch=sub.add_parser('schedule',help='Persistent one-shot read-only jobs')
+    schsub=sch.add_subparsers(dest='operation',required=True)
+    add=schsub.add_parser('add'); add.add_argument('name'); add.add_argument('--at',required=True)
+    add.add_argument('lines',nargs='+'); add.add_argument('--apply',action='store_true')
+    schsub.add_parser('list'); schsub.add_parser('tick')
+    cancel=schsub.add_parser('cancel'); cancel.add_argument('name'); cancel.add_argument('--apply',action='store_true')
+    watch=schsub.add_parser('watch'); watch.add_argument('--interval',type=int,choices=range(1,301),default=10)
     desktop=sub.add_parser('desktop')
     desktop.add_argument('action',choices=['inspect','click','type'])
     desktop.add_argument('target',nargs='?',default='')
@@ -55,6 +71,48 @@ def main():
         if args.mode=='flow':
             from .workflow import run_flow
             result=run_flow(engine,'\n'.join(args.lines),approved=args.apply,emit=lambda m:print(m,file=sys.stderr,flush=True))
+        elif args.mode=='resources':
+            from .resources import snapshot
+            result=snapshot(engine.root)
+        elif args.mode=='outcomes':
+            from .operations import outcomes
+            result=outcomes(engine,args.limit)
+        elif args.mode=='record':
+            from .operations import record_flow
+            result=record_flow(engine,args.name,'\n'.join(args.lines),args.run,approved=args.apply)
+        elif args.mode=='recordings':
+            from .operations import recordings
+            result={'status':'observed','recordings':recordings(engine)}
+        elif args.mode=='replay':
+            from .operations import recording_source
+            from .workflow import run_flow
+            result=run_flow(engine,recording_source(engine,args.name),approved=args.apply,
+                            emit=lambda m:print(m,file=sys.stderr,flush=True))
+        elif args.mode=='schedule':
+            from .operations import schedule_add, schedule_cancel, schedule_tick, schedules
+            if args.operation=='add':
+                result=schedule_add(engine,args.name,args.at,'\n'.join(args.lines),approved=args.apply)
+            elif args.operation=='list':
+                result={'status':'observed','jobs':schedules(engine)}
+            elif args.operation=='cancel':
+                result=schedule_cancel(engine,args.name,approved=args.apply)
+            elif args.operation=='tick':
+                result=schedule_tick(engine)
+            else:
+                import time
+                print("Read-only scheduler active. Ctrl+C stops watching.",file=sys.stderr,flush=True)
+                try:
+                    while True:
+                        try:
+                            value=schedule_tick(engine)
+                            if value["status"]!="idle":
+                                print(json.dumps(value,ensure_ascii=False),flush=True)
+                        except OperatorError as exc:
+                            if "Workspace is busy" not in str(exc):
+                                raise
+                        time.sleep(args.interval)
+                except KeyboardInterrupt:
+                    return 0
         elif args.mode=='draft':
             from .draft import draft
             result=draft(args.request,args.local_port,args.model)

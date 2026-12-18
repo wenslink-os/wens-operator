@@ -9,6 +9,8 @@ from .workflow import compile_flow
 SYSTEM = """Return only a JSON array of 1 to 20 single-line commands. Supported commands:
 open calculator
 open editor
+open paint
+open workspace
 calculate 8*9
 list files
 list apps
@@ -63,6 +65,10 @@ def draft(text, port=None, model="local"):
             raise
     if type(port) is not int or not 1<=port<=65535 or not isinstance(model,str) or not 1<=len(model)<=128:
         raise OperatorError("Invalid local model settings.")
+    from .resources import memory_available
+    free, _ = memory_available()
+    if free is not None and free < 512 * 1024 ** 2:
+        raise OperatorError("Local model request paused: less than 512 MiB available system RAM.")
     body=json.dumps({"model":model,"temperature":0,"max_tokens":768,"messages":[
         {"role":"system","content":SYSTEM},{"role":"user","content":text}]}).encode("utf-8")
     req=urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",data=body,

@@ -6,7 +6,7 @@ import hashlib
 from threading import Event
 from urllib.parse import urlsplit
 
-from .core import OperatorError, name_ok, parse_command, validate
+from .core import OperatorError, name_ok, parse_command, validate, canonical, digest
 from .desktop import WindowsBackend, sha, window_key
 from .tasks import perform_task, plan_task, target, screen
 from .inventory import visible_apps
@@ -260,6 +260,7 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
     stop = stop if stop is not None else Event()
     run = uuid.uuid4().hex
     receipts = []
+    binding = {"workflow_sha256": sha(text), "plan_sha256": digest(canonical(plan))}
     outcome = "verified"
     with engine.lock():
         engine.history()
@@ -293,6 +294,9 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
             except Exception as exc:
                 status = "uncertain" if action in ("open_app","open_url","write_note","calculate","copy_file","fill_form","fill_fields") else "failed"
                 evidence = {"reason":str(exc) if isinstance(exc, OperatorError) else type(exc).__name__}
+            evidence = {**evidence, **binding}
+            if status not in ("verified", "dispatched"):
+                evidence["recovery"] = recovery_hint(evidence.get("reason", ""))
             try:
                 receipts.append(engine.record(run, action, status, evidence))
             except (OperatorError, OSError):
@@ -300,6 +304,7 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
                         "receipts":receipts}
             emit(f'{action}  {status}  {evidence.get("reason","")}')
             if status not in ("verified","dispatched"):
+                emit(evidence["recovery"])
                 outcome = status
                 break
             if status == "dispatched":
@@ -321,3 +326,15 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
             outcome="uncertain"
             verification={"receipt_chain":"unverified"}
     return {"run":run, "status":outcome, "receipts":receipts,"verification":verification}
+
+def recovery_hint(reason):
+    reason = reason.casefold()
+    if "fileexistserror" in reason:
+        return "Destination already exists. Inspect it or choose another filename; never overwrite automatically."
+    if "calculator" in reason or "focus" in reason or "screen" in reason:
+        return "Check the target window and current display before preparing a new preview."
+    if "playwright" in reason or "chromium" in reason or "browser" in reason:
+        return "Check browser dependencies and the exact HTTPS URL."
+    if "file not found" in reason or "source must" in reason:
+        return "Check the workspace filename and source file."
+    return "Inspect receipts and current state before reviewing a new workflow. No automatic retry."
