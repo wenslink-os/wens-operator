@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+- Fix Windows Paint launch using the fixed Store AppID when the legacy executable is absent.
+- Preflight the Explorer executable and workspace directory; report launch-specific diagnostics.
+- Generate a distinct versioned setup executable per build and update CI artifact paths.
+- Retain dispatch-only evidence and do not automatically retry.
+
 ## 0.7.0
 - Add explicit receipt-bound workflow recordings and preview-first replay.
 - Add persistent one-shot read-only scheduling, manual due-job execution and opt-in CLI watcher.

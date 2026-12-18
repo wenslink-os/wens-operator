@@ -1,4 +1,4 @@
-# WENS Operator v0.7.0
+# WENS Operator v0.7.1
 
 An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.6 adds natural-language workflow drafts, visible-app inventory, file search, multi-field browser checks and receipt-based auditing. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
@@ -110,9 +110,9 @@ From a Windows checkout with an existing virtual environment:
 .\scripts\build-windows.ps1
 ```
 
-This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
+This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup-v<version>-<build-id>.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.7.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.7.1`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 
@@ -241,3 +241,9 @@ Press Ctrl+C to stop the watcher. Use `schedule list`, `schedule tick` or `sched
 Resource snapshots report logical CPUs, system RAM when supported, and workspace disk space. Optional loopback AI drafts are refused if known available system RAM falls below 512 MiB; this is a conservative guard, not a model-fit guarantee. No model is downloaded or started automatically. Unknown RAM is reported explicitly. The outcome view counts recorded verified, dispatched and other step statuses, not a benchmark or current-state guarantee. Use the existing `audit` command to recheck file hashes.
 
 Windows-only `open paint` and `open workspace` dispatch allowlisted apps without arbitrary shell commands; opening the workspace directs Explorer to its files folder. Failures include review guidance, never automatic input retries. No new UI manipulation of Paint or Explorer is claimed. Record/schedule metadata depends on local workspace access controls; hashes are integrity checks, not signatures against a malicious local account. Physical Windows GUI, installer and new app launch validation remain required.
+
+## v0.7.1 Windows launch and packaging hotfix
+
+Paint dispatch uses the legacy executable if present, otherwise the fixed Microsoft Paint AppID through the system Explorer. Workspace dispatch uses the system Explorer and checks the workspace directory first. A successful dispatch receipt records the launch method, not confirmation of the app's visible window. Missing executables and access-denied errors produce specific diagnostics. No shell execution, arbitrary AppIDs or automatic retries are introduced. Windows Store Paint must already be installed. Windows physical launch testing is still required.
+
+The installer builder uses a versioned unique filename for each build to avoid overwriting a running or locked older installer. CI uploads its matching versioned executable. Previous installers and installations are not removed.

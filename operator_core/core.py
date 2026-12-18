@@ -58,6 +58,31 @@ def parse_command(command):
     if command.casefold() in ('open workspace','কৰ্মক্ষেত্ৰ খোলক'): return [{'action':'open_app','app':'workspace'}]
     raise OperatorError('Unsupported command. Use note, check, list files, open https://, open editor, or a JSON plan.')
 
+PAINT_APP_ID = "Microsoft.Paint_8wekyb3d8bbwe!App"
+
+
+def windows_launch_command(app, system, workspace):
+    """Resolve only fixed, allowlisted Windows launch targets before dispatch."""
+    system = Path(system)
+    if not system.is_absolute():
+        raise OperatorError("Windows application launch: invalid SystemRoot.")
+    if app == "paint":
+        legacy = system / "System32" / "mspaint.exe"
+        if legacy.is_file():
+            return [str(legacy)], "legacy_executable"
+    if app not in ("paint", "workspace"):
+        raise OperatorError("Windows application launch: unsupported app.")
+    explorer = system / "explorer.exe"
+    if not explorer.is_file():
+        raise OperatorError("Windows application launch: Explorer executable missing.")
+    if app == "paint":
+        # Fixed Microsoft package identity; never accept an arbitrary shell target.
+        return [str(explorer), "shell:AppsFolder\\" + PAINT_APP_ID], "packaged_paint"
+    if not workspace.is_dir() or workspace.is_symlink():
+        raise OperatorError("Windows application launch: workspace directory missing or unsafe.")
+    return [str(explorer), str(workspace)], "workspace_explorer"
+
+
 class Engine:
     def __init__(self, root):
         self.root = Path(root).expanduser().resolve()
@@ -125,17 +150,24 @@ class Engine:
         if a=='open_app':
             commands={'win32':{'editor':['notepad.exe'],'calculator':['calc.exe']},'darwin':{'editor':['open','-a','TextEdit'],'calculator':['open','-a','Calculator']},'linux':{'editor':['xdg-open',str(self.files)],'calculator':['gnome-calculator']}}
             cmd=commands.get(sys.platform,{}).get(item['app'])
+            method = "executable"
             if sys.platform=='win32' and item['app'] in ('paint','workspace'):
-                system=Path(os.environ.get("SystemRoot", r"C:\Windows"))
-                cmd=([str(system/"System32"/"mspaint.exe")] if item['app']=='paint'
-                     else [str(system/"explorer.exe"),str(self.files)])
+                system=Path(os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows")
+                cmd, method=windows_launch_command(item['app'],system,self.files)
             if not cmd: raise OperatorError('Unsupported desktop or app.')
             if sys.platform=='linux' and item['app']=='editor':
                 import shutil
                 cmd=next(([x] for x in ('gedit','kate','mousepad','xed') if shutil.which(x)),None)
                 if cmd is None: raise OperatorError('No supported editor installed.')
-            subprocess.Popen(cmd,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            return 'dispatched',{'app':item['app']}
+            try:
+                subprocess.Popen(cmd,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except FileNotFoundError as exc:
+                raise OperatorError(f"Application launch: {item['app']} target missing ({method}).") from exc
+            except PermissionError as exc:
+                raise OperatorError(f"Application launch: {item['app']} access denied ({method}).") from exc
+            except OSError as exc:
+                raise OperatorError(f"Application launch: {item['app']} dispatch failed ({method}, OS error {exc.errno}).") from exc
+            return 'dispatched',{'app':item['app'],'launch_method':method}
         raise OperatorError('Unsupported action.')
     def rollback(self,run,approved=False):
         with self.lock():

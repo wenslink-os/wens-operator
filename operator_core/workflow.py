@@ -331,6 +331,8 @@ def recovery_hint(reason):
     reason = reason.casefold()
     if "fileexistserror" in reason:
         return "Destination already exists. Inspect it or choose another filename; never overwrite automatically."
+    if "application launch" in reason:
+        return "Check the allowlisted app installation, Windows SystemRoot and workspace directory. Review before another dispatch."
     if "calculator" in reason or "focus" in reason or "screen" in reason:
         return "Check the target window and current display before preparing a new preview."
     if "playwright" in reason or "chromium" in reason or "browser" in reason:

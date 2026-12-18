@@ -7,3 +7,5 @@ build/
 dist/
 *.spec
 packaging/payload.zip
+
+/build-error.log

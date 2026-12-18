@@ -61,5 +61,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: WENS-Operator-Windows-Setup
-          path: dist/WENS-Operator-Setup.exe
+          path: dist/WENS-Operator-Setup-v*.exe
           if-no-files-found: error

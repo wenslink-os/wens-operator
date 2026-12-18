@@ -128,7 +128,10 @@ class Release070(unittest.TestCase):
     def test_allowlisted_app_dispatch(self):
         self.assertEqual(compile_flow("open paint")[0]["app"],"paint")
         self.assertEqual(compile_flow("open workspace")[0]["app"],"workspace")
-        with patch("operator_core.core.sys.platform","win32"), patch("operator_core.core.subprocess.Popen") as popen:
+        system=self.engine.root/"Windows"
+        system.mkdir()
+        (system/"explorer.exe").touch()
+        with patch.dict("os.environ",{"SystemRoot":str(system)}), patch("operator_core.core.sys.platform","win32"), patch("operator_core.core.subprocess.Popen") as popen:
             result=run_flow(self.engine,"open workspace",approved=True)
             self.assertEqual(result["status"],"dispatched")
             args=popen.call_args.args[0]

@@ -6,6 +6,13 @@ Push-Location $root
 try {
     $python = Join-Path $root ".venv\Scripts\python.exe"
     if (-not (Test-Path $python)) { throw "Run scripts/install-windows.ps1 first." }
+    $version = & $python -m operator_core --version
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
+        throw "Cannot determine application version."
+    }
+    $buildId = (Get-Date -Format "yyyyMMdd-HHmmssfff") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
+    $setupName = "WENS-Operator-Setup-v$version-$buildId"
+    $setup = Join-Path $root "dist\$setupName.exe"
     & $python -m pip install -r requirements-desktop.txt "pyinstaller>=6.11,<7"
     if ($LASTEXITCODE -ne 0) { throw "Build dependencies failed." }
     & $python -m PyInstaller --noconfirm --clean --windowed --onedir --name WENS-Operator --paths $root --add-data "LICENSE;." --add-data "README.md;." --collect-submodules pywinauto --collect-submodules comtypes --hidden-import pyautogui --hidden-import PIL.ImageGrab packaging/launcher.py
@@ -25,13 +32,13 @@ try {
     & $python -c "import shutil; shutil.make_archive('packaging/payload','zip','dist/WENS-Operator')"
     if ($LASTEXITCODE -ne 0) { throw "Payload packaging failed." }
     try {
-        & $python -m PyInstaller --noconfirm --clean --windowed --onefile --name WENS-Operator-Setup --add-data "packaging/payload.zip;." packaging/installer.py
+        & $python -m PyInstaller --noconfirm --clean --windowed --onefile --name $setupName --add-data "packaging/payload.zip;." packaging/installer.py
         if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }
     } finally {
         Remove-Item packaging/payload.zip -ErrorAction SilentlyContinue
     }
-    Get-FileHash "dist\WENS-Operator-Setup.exe" -Algorithm SHA256
-    Write-Host "Installer: dist\WENS-Operator-Setup.exe"
+    Get-FileHash -LiteralPath $setup -Algorithm SHA256
+    Write-Host "Installer: $setup"
 } finally {
     Pop-Location
 }
