@@ -35,3 +35,15 @@ jobs:
       - name: Validate source installer
         shell: powershell
         run: .\scripts\install-windows.ps1
+  desktop-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p smoke_dashboard.py -v
+      - run: python -m pip install -r requirements-browser.txt
+      - run: python -m playwright install chromium --only-shell
+      - run: python -m unittest discover -s tests -p smoke_browser.py -v

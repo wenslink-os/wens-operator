@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+- Add a threaded Tk dashboard with explicit preview, approval, per-step progress, saved workflows and cooperative stop.
+- Add an English voice preview to the dashboard and English/Assamese typed workflows to the CLI and GUI.
+- Add optional isolated Chromium page text checks, regression tests and Windows smoke jobs.
+
 ## 0.3.0
 - Add deterministic English and Assamese arithmetic previews and bounded Windows Calculator click sequences.
 - Check the native display with optional OCR corroboration and record step outcomes. Stop on ambiguity or a changed window.

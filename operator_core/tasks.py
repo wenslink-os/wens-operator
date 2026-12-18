@@ -73,7 +73,7 @@ def target(frame, key):
     return buttons[0].box
 
 
-def perform_task(backend, plan, sleep=time.sleep):
+def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, progress=lambda msg: None):
     rows = []
     expected = "0"
     window = None
@@ -84,6 +84,7 @@ def perform_task(backend, plan, sleep=time.sleep):
             rows.append(row)
             previous = None
             for attempt in range(3):
+                checkpoint()
                 frame = backend.observe()
                 if window is None:
                     window = frame.window
@@ -103,10 +104,12 @@ def perform_task(backend, plan, sleep=time.sleep):
             else:
                 raise OperatorError("Unstable control.")
             x, y, r, b = box
+            checkpoint()
             row.update(status="uncertain", before=frame.digest)
             backend.click(window, window.bounds[0]+(x+r)//2, window.bounds[1]+(y+b)//2)
             for _ in range(3):
                 sleep(0.25)
+                checkpoint()
                 after = backend.observe()
                 if after.window != window:
                     raise OperatorError("Window changed after input.")
@@ -117,6 +120,7 @@ def perform_task(backend, plan, sleep=time.sleep):
                 raise OperatorError("Expected display not observed.")
             row.update(status="verified" if observed != expected else "dispatched",
                        after=after.digest, source=source)
+            progress(f"Key {step['key']}   Display {observed}   {row['status']}")
             expected = observed
         changed = rows[-1]["status"] == "verified"
         if not changed:

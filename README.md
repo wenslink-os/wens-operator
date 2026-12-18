@@ -1,6 +1,6 @@
-# WENS Operator v0.3.0
+# WENS Operator v0.4.0
 
-An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.3 adds multi-step Windows Calculator tasks and optional offline English command recognition. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
+An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.4 adds a local workflow dashboard and optional browser text checks. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
 ## Quick start
 
@@ -15,6 +15,40 @@ python -m operator_core gui
 ```
 
 Tkinter must be available to launch the optional desktop UI. Windows Python commonly includes it; on Linux the OS may package it separately. Run commands without `--apply` to preview. The default storage directory is `~/.wens-operator`, with note files under `files/`. Choose a separate root via `--root PATH` before the subcommand. Concurrent mutating operations on one root are rejected by an OS-backed workspace lock.
+
+## Workflow dashboard
+
+Launch with `python -m operator_core gui`. Enter one command per line and select **Preview**. Review the exact actions and destinations, then select **Approve & run**. Any editor change invalidates the preview. The activity pane shows progress, Calculator countdown, step outcomes and the last 50 receipts. The editor initially contains a harmless file listing.
+
+For a first Windows test use the following three lines. When Calculator opens, select Standard mode, press C and keep it focused during the countdown and execution. An app launch reports dispatched even when the calculation itself is verified. Use Tesseract on PATH.
+
+```text
+open calculator
+calculate seven plus five
+list files
+```
+
+Assamese equivalent:
+
+```text
+গণকযন্ত্ৰ খোলক
+হিচাপ কৰক ৭ যোগ ৫
+ফাইল দেখুৱাওক
+```
+
+The CLI accepts one quoted command per argument. Add `--apply` only after reviewing the preview.
+
+```sh
+python -m operator_core flow "open editor" "open https://example.org/" "list files"
+python -m operator_core flow "note demo.txt: Hello" "check demo.txt" --apply
+```
+
+- Workflows accept up to 20 actions. The whole plan is parsed before execution. A failed or uncertain step stops the rest. A successful app or default-browser launch only confirms dispatch. A workflow containing a dispatch reports dispatched unless stopped or an error occurs.
+- **Stop** or Esc while the dashboard has focus requests cancellation between operations and before Calculator clicks. Move the pointer to a primary-screen corner for PyAutoGUI failsafe when Calculator is focused. Pending actions stop at checkpoints. An OS action already sent, OCR, loading a model or a browser request can finish. Stop does not undo earlier actions or close other apps. Review receipts before any rerun.
+- **Save as** deliberately saves editor text in plain text under the workspace as `flow-NAME.txt`. Use simple ASCII names. Existing names are never overwritten. Do not save credentials or sensitive text. Loading a saved flow previews it and requires fresh approval. Removing its file when idle deletes the saved workflow.
+- **Offline voice** uses the extracted English Vosk model folder and optional microphone index. Choose **Listen 5s**, wait for the prompt and say "seven plus five" or "list files". A recognized command replaces the editor after confirmation and needs approval. No audio is saved by the dashboard. Assamese support is for typed commands. Microphone quality and recognition vary.
+- Browser verification is optional. Install with `python -m pip install -r requirements-browser.txt` then `python -m playwright install chromium --only-shell`. Try `verify page https://example.org/ Example Domain` or `পৃষ্ঠা পৰীক্ষা কৰক https://example.org/ Example Domain`. This uses a fresh headless Chromium page with scripts disabled, reads body text and checks a case-insensitive phrase. Only use trusted public pages. Requests may follow redirects. The browser does not share your signed-in session. Dynamic sites may fail. This is a text check, not verification of a transaction. The separate `open https://...` action uses your default browser.
+- Optional local checks on a graphical desktop: `python -m unittest discover -s tests -p smoke_dashboard.py -v` and `python -m unittest discover -s tests -p smoke_browser.py -v`. The browser test uses an intercepted fixture. These checks are separate from the default unit tests.
 
 ## Calculator tasks (CLI)
 
@@ -96,7 +130,7 @@ Obtain a compatible local model from the [Vosk model catalog](https://alphacephe
 
 For prerecorded audio, add `--wav path-to-16k-mono-16bit.wav` instead of microphone recording. Wait for the explicit recording prompt before speaking. The result includes peak, RMS, and recorded duration for diagnosis, without storing audio. Use `--device INDEX` to choose a microphone (list devices with `python -m sounddevice`). The transcript is parsed into a preview only; it never triggers input. The microphone is explicitly activated for at most 15 seconds. Assamese speech recognition depends on a compatible model and is not validated. Assamese text commands remain supported. Live speech recognition has not been tested here.
 
-The advanced desktop and voice interfaces are currently CLI-based. The existing GUI covers the deterministic core.
+The dashboard supports reviewed workflows and offline voice input. Standalone desktop inspect, click and type commands remain CLI-based.
 
 ### Hybrid Calculator detection
 

@@ -12,6 +12,9 @@ def main():
     run=sub.add_parser('run'); run.add_argument('command'); run.add_argument('--apply',action='store_true'); run.add_argument('--local-port',type=int); run.add_argument('--model',default='local')
     rb=sub.add_parser('rollback'); rb.add_argument('run'); rb.add_argument('--apply',action='store_true')
     sub.add_parser('history'); sub.add_parser('gui')
+    flow=sub.add_parser('flow', help='Preview or run a reviewed sequence of commands')
+    flow.add_argument('lines',nargs='+',help='One command per argument')
+    flow.add_argument('--apply',action='store_true')
     desktop=sub.add_parser('desktop')
     desktop.add_argument('action',choices=['inspect','click','type'])
     desktop.add_argument('target',nargs='?',default='')
@@ -40,7 +43,10 @@ def main():
         if args.mode=='gui':
             from .gui import launch
             launch(engine); return 0
-        if args.mode=='run':
+        if args.mode=='flow':
+            from .workflow import run_flow
+            result=run_flow(engine,'\n'.join(args.lines),approved=args.apply,emit=lambda m:print(m,file=sys.stderr,flush=True))
+        elif args.mode=='run':
             plan,route,tokens=plan_command(args.command,args.local_port,args.model)
             if route=='local-model' and args.apply: raise OperatorError('Model-generated plans must be reviewed first. Copy the preview JSON plan into a separate run with --apply.')
             result=engine.execute(plan,approved=args.apply); result.update(route=route,model_tokens=tokens)
@@ -56,7 +62,7 @@ def main():
         elif args.mode=='rollback': result=engine.rollback(args.run,approved=args.apply)
         else:
             with engine.lock(): result={'status':'verified','receipts':engine.history()}
-        print(json.dumps(result,ensure_ascii=False,indent=2)); return int(result['status'] in ('failed','uncertain'))
+        print(json.dumps(result,ensure_ascii=False,indent=2)); return int(result['status'] in ('failed','uncertain','stopped'))
     except (OperatorError,OSError,ImportError,ValueError) as e:
         print(f'Error: {e}',file=sys.stderr); return 1
 if __name__=='__main__': raise SystemExit(main())

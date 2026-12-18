@@ -320,6 +320,8 @@ class WindowsBackend:
         self.pointer.moveTo(x, y, duration=0.15)
         if self.current() != window or tuple(self.pointer.position()) != (x, y):
             raise OperatorError("Pointer or foreground changed; click cancelled.")
+        if hasattr(self, "stop_check"):
+            self.stop_check()
         self.pointer.click()
 
     def type_text(self, window: Window, text: str):

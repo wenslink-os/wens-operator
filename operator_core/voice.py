@@ -22,17 +22,27 @@ def read_wav(path):
     except (OSError, wave.Error) as exc:
         raise OperatorError("Unable to read WAV file.") from exc
 
-def microphone(seconds, device=None):
+def microphone(seconds, device=None, on_ready=None, stop=None):
     if not 1<=seconds<=15:
         raise OperatorError("Recording must be 1–15 seconds.")
     try:
         import sounddevice
+        if stop is not None and stop.is_set():
+            raise OperatorError("Recording stopped.")
         with sounddevice.RawInputStream(samplerate=RATE, channels=1, dtype="int16", device=device) as stream:
             print(f"Speak now for {seconds} seconds.", file=sys.stderr, flush=True)
-            data, overflow = stream.read(seconds*RATE)
-            if overflow:
-                raise OperatorError("Microphone input overflowed.")
-            return bytes(data)
+            if on_ready:
+                on_ready()
+            chunks = []
+            count = seconds*10 if stop is not None else 1
+            for _ in range(count):
+                if stop is not None and stop.is_set():
+                    raise OperatorError("Recording stopped.")
+                data, overflow = stream.read(seconds*RATE//count)
+                if overflow:
+                    raise OperatorError("Microphone input overflowed.")
+                chunks.append(bytes(data))
+            return b"".join(chunks)
     except ImportError as exc:
         raise OperatorError("Install voice dependencies using install-windows.ps1 -Voice.") from exc
     except OperatorError:
@@ -64,7 +74,7 @@ def audio_stats(pcm: bytes):
             "rms":round(math.sqrt(sum(v*v for v in samples)/len(samples)),2),
             "recorded_seconds":round(len(samples)/RATE,3)}
 
-def voice_preview(model_path, wav_path=None, seconds=5, device=None, commands=False):
+def voice_preview(model_path, wav_path=None, seconds=5, device=None, commands=False, on_ready=None, stop=None):
     path=Path(model_path).expanduser().resolve()
     if not path.is_dir():
         raise OperatorError("Provide a downloaded, extracted Vosk model directory.")
@@ -83,7 +93,7 @@ def voice_preview(model_path, wav_path=None, seconds=5, device=None, commands=Fa
         raise OperatorError("Cannot load the Vosk model.") from exc
     if wav_path and device is not None:
         raise OperatorError("--device applies only to microphone recording.")
-    pcm=read_wav(wav_path) if wav_path else microphone(seconds,device)
+    pcm=read_wav(wav_path) if wav_path else microphone(seconds,device,on_ready,stop)
     stats=audio_stats(pcm)
     text=transcribe(recognizer, pcm) if stats["peak"] else ""
     if not text or "[unk]" in text:

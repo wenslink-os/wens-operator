@@ -74,8 +74,22 @@ test_rejects_wrong_sampling_rate (test_voice.VoiceTests.test_rejects_wrong_sampl
 test_silence_statistics (test_voice.VoiceTests.test_silence_statistics) ... ok
 test_transcription_no_execution (test_voice.VoiceTests.test_transcription_no_execution) ... ok
 test_wav_pcm (test_voice.VoiceTests.test_wav_pcm) ... ok
+test_approved_files (test_workflow.Workflows.test_approved_files) ... ok
+test_assamese_preview (test_workflow.Workflows.test_assamese_preview) ... ok
+test_browser_command (test_workflow.Workflows.test_browser_command) ... ok
+test_click_cancelled_during_motion (test_workflow.Workflows.test_click_cancelled_during_motion) ... ok
+test_invalid_plans (test_workflow.Workflows.test_invalid_plans) ... ok
+test_json_compatibility (test_workflow.Workflows.test_json_compatibility) ... ok
+test_multi_app_dispatch (test_workflow.Workflows.test_multi_app_dispatch) ... ok
+test_page_proof (test_workflow.Workflows.test_page_proof) ... ok
+test_preflight_all_lines (test_workflow.Workflows.test_preflight_all_lines) ... ok
+test_reopen_without_execution (test_workflow.Workflows.test_reopen_without_execution) ... ok
+test_stops_before_next (test_workflow.Workflows.test_stops_before_next) ... ok
+test_unavailable_browser_stops (test_workflow.Workflows.test_unavailable_browser_stops) ... ok
+test_uncertain_blocks_followup (test_workflow.Workflows.test_uncertain_blocks_followup) ... ok
+test_voice_cancel (test_workflow.Workflows.test_voice_cancel) ... ok
 
 ----------------------------------------------------------------------
-Ran 75 tests in 1.223s
+Ran 89 tests in 1.961s
 
 OK
