@@ -20,7 +20,8 @@ def launch(engine):
                 show(engine.execute(plan,approved=True))
         except Exception as e: messagebox.showerror('Cannot execute',str(e))
     def history():
-        try: show(engine.history())
+        try:
+            with engine.lock(): show(engine.history())
         except Exception as e: messagebox.showerror('History',str(e))
     ttk.Button(controls,text='Preview',command=action).pack(side='left',padx=(0,8)); ttk.Button(controls,text='Review & execute',command=lambda:action(True)).pack(side='left',padx=8); ttk.Button(controls,text='Receipts',command=history).pack(side='left',padx=8)
     root.mainloop()

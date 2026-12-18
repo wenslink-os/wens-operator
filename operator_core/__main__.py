@@ -1,15 +1,30 @@
 import argparse, json, sys
+from . import __version__
 from pathlib import Path
 from .core import Engine, OperatorError
 from .planner import plan_command
 
 def main():
     p=argparse.ArgumentParser(description='WENS Operator: local, evidence-first actions')
+    p.add_argument('--version',action='version',version=__version__)
     p.add_argument('--root',default=str(Path.home()/'.wens-operator'))
     sub=p.add_subparsers(dest='mode',required=True)
     run=sub.add_parser('run'); run.add_argument('command'); run.add_argument('--apply',action='store_true'); run.add_argument('--local-port',type=int); run.add_argument('--model',default='local')
     rb=sub.add_parser('rollback'); rb.add_argument('run'); rb.add_argument('--apply',action='store_true')
     sub.add_parser('history'); sub.add_parser('gui')
+    desktop=sub.add_parser('desktop')
+    desktop.add_argument('action',choices=['inspect','click','type'])
+    desktop.add_argument('target',nargs='?',default='')
+    desktop.add_argument('--window',required=True)
+    desktop.add_argument('--expect')
+    desktop.add_argument('--tesseract',default='tesseract')
+    desktop.add_argument('--language',default='eng')
+    desktop.add_argument('--delay',type=int,default=5)
+    desktop.add_argument('--apply',action='store_true')
+    voice=sub.add_parser('voice')
+    voice.add_argument('--model-dir',required=True)
+    voice.add_argument('--wav')
+    voice.add_argument('--seconds',type=int,default=5)
     args=p.parse_args()
     try:
         engine=Engine(args.root)
@@ -20,9 +35,16 @@ def main():
             plan,route,tokens=plan_command(args.command,args.local_port,args.model)
             if route=='local-model' and args.apply: raise OperatorError('Model-generated plans must be reviewed first. Copy the preview JSON plan into a separate run with --apply.')
             result=engine.execute(plan,approved=args.apply); result.update(route=route,model_tokens=tokens)
+        elif args.mode=='desktop':
+            from .desktop import execute_desktop
+            result=execute_desktop(engine,args)
+        elif args.mode=='voice':
+            from .voice import voice_preview
+            result=voice_preview(args.model_dir,args.wav,args.seconds)
         elif args.mode=='rollback': result=engine.rollback(args.run,approved=args.apply)
-        else: result={'status':'verified','receipts':engine.history()}
-        print(json.dumps(result,ensure_ascii=False,indent=2)); return int(result['status']=='failed')
+        else:
+            with engine.lock(): result={'status':'verified','receipts':engine.history()}
+        print(json.dumps(result,ensure_ascii=False,indent=2)); return int(result['status'] in ('failed','uncertain'))
     except (OperatorError,OSError,ImportError,ValueError) as e:
         print(f'Error: {e}',file=sys.stderr); return 1
 if __name__=='__main__': raise SystemExit(main())

@@ -16,7 +16,7 @@ The industry already has local models, multi-agent automation, workflows and vis
 ## Milestones
 
 1. v0.1 - deterministic command/plan execution, bilingual text commands, strict action validation, preview, local workspace verification, receipts, conditional note rollback, optional loopback planner, CLI/Tk UI, tests.
-2. v0.2 - transactional SQLite journal, process locking, crash recovery, signed receipts, bounded offline speech integration, physical desktop tests, native accessibility adapters. Measure RAM, latency, accuracy on 4/8/16 GB machines.
+2. v0.2 - delivered OS-backed process lock, optional offline voice preview, Windows foreground-window OCR and guarded input, bounded pre-dispatch recovery, explicit postcondition checks, source installation scripts. Transactional SQLite journal, crash recovery, signed receipts, native accessibility adapters and physical desktop tests remain outstanding. Measure RAM, latency and accuracy on 4/8/16 GB machines.
 3. v0.3 - screen perception with opt-in capture, semantic action selection, stale-state detection, cancellation, bounded recovery and independent postconditions; sandbox for external automation.
 4. v0.4 - workflow learning and parameterization, local encrypted preferences, multi-agent collaboration with strict capabilities, multilingual voice evaluation. Assamese speech requires model availability and measured quality.
 5. v1.0 candidate - cross-platform installer, signed builds if possible, independent audit, published reproducible comparisons with upstream and competitors, opt-in contributor governance.

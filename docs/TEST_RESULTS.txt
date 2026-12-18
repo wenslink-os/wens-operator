@@ -13,12 +13,35 @@ test_traversal_and_reserved (test_core.CoreTests.test_traversal_and_reserved) ..
 test_unknown_action (test_core.CoreTests.test_unknown_action) ... ok
 test_unsafe_url (test_core.CoreTests.test_unsafe_url) ... ok
 test_wrong_fields (test_core.CoreTests.test_wrong_fields) ... ok
+test_ambiguous (test_desktop.DesktopTests.test_ambiguous) ... ok
+test_click_stable_coordinates (test_desktop.DesktopTests.test_click_stable_coordinates) ... ok
+test_dispatch_exception_no_retry (test_desktop.DesktopTests.test_dispatch_exception_no_retry) ... ok
+test_expected_already_present (test_desktop.DesktopTests.test_expected_already_present) ... ok
+test_missing_postcondition_no_retry (test_desktop.DesktopTests.test_missing_postcondition_no_retry) ... ok
+test_multiword (test_desktop.DesktopTests.test_multiword) ... ok
+test_no_cross_line (test_desktop.DesktopTests.test_no_cross_line) ... ok
+test_ocr_confidence (test_desktop.DesktopTests.test_ocr_confidence) ... ok
+test_preview_no_click (test_desktop.DesktopTests.test_preview_no_click) ... ok
+test_real_ocr (test_desktop.DesktopTests.test_real_ocr) ... ok
+test_recovery_moved_label (test_desktop.DesktopTests.test_recovery_moved_label) ... ok
+test_typing_refuses_controls (test_desktop.DesktopTests.test_typing_refuses_controls) ... ok
+test_typing_with_new_visible_text (test_desktop.DesktopTests.test_typing_with_new_visible_text) ... ok
+test_unstable_cancelled (test_desktop.DesktopTests.test_unstable_cancelled) ... ok
+test_verified_new_label (test_desktop.DesktopTests.test_verified_new_label) ... ok
+test_wrong_app_never_dispatch (test_desktop.DesktopTests.test_wrong_app_never_dispatch) ... ok
+test_wrong_window_never_dispatch (test_desktop.DesktopTests.test_wrong_window_never_dispatch) ... ok
+test_cross_process_contention_and_release (test_locking.LockTests.test_cross_process_contention_and_release) ... ok
 test_local_response (test_planner.PlannerTests.test_local_response) ... ok
 test_model_cannot_add_shell_action (test_planner.PlannerTests.test_model_cannot_add_shell_action) ... ok
 test_rules_never_call_model (test_planner.PlannerTests.test_rules_never_call_model) ... ok
 test_unknown_without_opt_in (test_planner.PlannerTests.test_unknown_without_opt_in) ... ok
+test_malformed_recognizer_output (test_voice.VoiceTests.test_malformed_recognizer_output) ... ok
+test_rejects_oversized_pcm (test_voice.VoiceTests.test_rejects_oversized_pcm) ... ok
+test_rejects_wrong_sampling_rate (test_voice.VoiceTests.test_rejects_wrong_sampling_rate) ... ok
+test_transcription_no_execution (test_voice.VoiceTests.test_transcription_no_execution) ... ok
+test_wav_pcm (test_voice.VoiceTests.test_wav_pcm) ... ok
 
 ----------------------------------------------------------------------
-Ran 19 tests in 0.188s
+Ran 42 tests in 6.998s
 
 OK

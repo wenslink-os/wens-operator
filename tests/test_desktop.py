@@ -1,0 +1,99 @@
+import io
+import shutil
+import unittest
+from unittest.mock import Mock
+from operator_core.core import OperatorError
+from operator_core.desktop import DesktopOperator, Frame, Window, Word, find_label, parse_tsv, ocr_png
+
+WINDOW = Window(1, 10, "Untitled - Notepad", "notepad.exe", (100, 50, 600, 500))
+LINE = ("1","1","1","1")
+def frame(words, win=WINDOW, digest="one"):
+    return Frame(win,digest,tuple(Word(t,(x,10,x+20,30),LINE) for t,x in words))
+def backend(*frames):
+    b=Mock()
+    b.observe.side_effect=frames
+    return b
+
+class DesktopTests(unittest.TestCase):
+    def test_multiword(self):
+        self.assertEqual(find_label(frame([("Save",10),("As",35)]).words,"save as"),[(10,10,55,30)])
+    def test_no_cross_line(self):
+        words=(Word("Save",(0,0,10,10),LINE),Word("As",(0,20,10,30),("1","1","1","2")))
+        self.assertEqual(find_label(words,"save as"),[])
+    def test_ambiguous(self):
+        b=backend(frame([("Save",10),("Save",50)]))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","Save",approved=True)
+        b.click.assert_not_called()
+    def test_preview_no_click(self):
+        b=backend(frame([("Save",10)]))
+        self.assertEqual(DesktopOperator(b).perform("click","Save")["status"],"preview")
+        b.click.assert_not_called()
+    def test_click_stable_coordinates(self):
+        f=frame([("Save",10)])
+        b=backend(f,f)
+        r=DesktopOperator(b).perform("click","Save",approved=True)
+        self.assertEqual(r["status"],"dispatched"); b.click.assert_called_once_with(WINDOW,120,70)
+    def test_recovery_moved_label(self):
+        f1=frame([("Save",10)]); f2=frame([("Save",50)])
+        b=backend(f1,f2,f2)
+        r=DesktopOperator(b).perform("click","Save",approved=True)
+        self.assertEqual(r["evidence"]["reobservations"],1); b.click.assert_called_once_with(WINDOW,160,70)
+    def test_unstable_cancelled(self):
+        b=backend(frame([("Save",10)]),frame([("Save",30)]),frame([("Save",50)]))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","Save",approved=True)
+        b.click.assert_not_called()
+    def test_wrong_window_never_dispatch(self):
+        changed=Window(2,10,WINDOW.title,WINDOW.executable,WINDOW.bounds)
+        b=backend(frame([("Save",10)]),frame([("Save",10)],changed))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","Save",approved=True)
+        b.click.assert_not_called()
+    def test_wrong_app_never_dispatch(self):
+        changed=Window(1,10,"Terminal","powershell.exe",WINDOW.bounds)
+        b=backend(frame([("Save",10)],changed))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","Save",approved=True)
+        b.click.assert_not_called()
+    def test_expected_already_present(self):
+        b=backend(frame([("Save",10),("Done",50)]))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","Save","Done",True)
+        b.click.assert_not_called()
+    def test_verified_new_label(self):
+        f=frame([("Save",10)])
+        b=backend(f,f,frame([("Done",50)],digest="two"))
+        r=DesktopOperator(b,sleep=lambda _:None).perform("click","Save","Done",True)
+        self.assertEqual(r["status"],"verified"); self.assertEqual(r["evidence"]["after_sha256"],"two")
+        b.click.assert_called_once()
+    def test_missing_postcondition_no_retry(self):
+        f=frame([("Save",10)])
+        b=backend(f,f,f,f,f)
+        self.assertEqual(DesktopOperator(b,sleep=lambda _:None).perform("click","Save","Done",True)["status"],"uncertain")
+        b.click.assert_called_once()
+    def test_dispatch_exception_no_retry(self):
+        f=frame([("Save",10)])
+        b=backend(f,f); b.click.side_effect=RuntimeError("interrupted")
+        self.assertEqual(DesktopOperator(b).perform("click","Save",approved=True)["status"],"uncertain")
+        b.click.assert_called_once()
+    def test_typing_with_new_visible_text(self):
+        f=frame([]); b=backend(f,f,frame([("Hello",10)],digest="new"))
+        self.assertEqual(DesktopOperator(b,sleep=lambda _:None).perform("type","Hello","Hello",True)["status"],"verified")
+        b.type_text.assert_called_once_with(WINDOW,"Hello")
+    def test_typing_refuses_controls(self):
+        b=backend()
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("type","Hello\n",approved=True)
+        b.observe.assert_not_called()
+    def test_ocr_confidence(self):
+        tsv="level\tpage_num\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t10\t10\t20\t20\t96\tSave\n5\t1\t1\t1\t1\t30\t10\t20\t20\t12\tNoise\n"
+        self.assertEqual([w.text for w in parse_tsv(tsv)],["Save"])
+    @unittest.skipUnless(shutil.which("tesseract"),"Optional Tesseract not installed")
+    def test_real_ocr(self):
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+        except ImportError: self.skipTest("Optional Pillow not installed")
+        try: font=ImageFont.truetype("DejaVuSans.ttf",48)
+        except OSError: self.skipTest("Test font unavailable")
+        image=Image.new("RGB",(800,200),"white")
+        ImageDraw.Draw(image).text((30,50),"Verified Operator",font=font,fill="black")
+        out=io.BytesIO(); image.save(out,format="PNG")
+        words=ocr_png(out.getvalue(),"tesseract")
+        self.assertEqual(len(find_label(words,"Verified Operator")),1)
+
+if __name__=="__main__": unittest.main()

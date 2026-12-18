@@ -84,7 +84,13 @@ class Engine:
         with self.audit.open('a',encoding='utf-8') as out:
             out.write(json.dumps(row,ensure_ascii=False,sort_keys=True)+'\n'); out.flush(); os.fsync(out.fileno())
         return row
+    def lock(self):
+        from .locking import workspace_lock
+        return workspace_lock(self.root)
     def execute(self,plan,approved=False):
+        with self.lock():
+            return self._execute(plan,approved)
+    def _execute(self,plan,approved=False):
         validate(plan); self.history()
         if not approved: return {'status':'preview','plan':plan,'side_effects':False}
         run=uuid.uuid4().hex; receipts=[]
@@ -126,6 +132,9 @@ class Engine:
             return 'dispatched',{'app':item['app']}
         raise OperatorError('Unsupported action.')
     def rollback(self,run,approved=False):
+        with self.lock():
+            return self._rollback(run,approved)
+    def _rollback(self,run,approved=False):
         if not approved: raise OperatorError('Rollback requires explicit approval.')
         history=self.history(); items=[r for r in history if r['run']==run and r['action']=='write_note' and r['status']=='verified']
         if not items: raise OperatorError('No verified note creations for this run.')
