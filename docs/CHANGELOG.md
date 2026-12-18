@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Fix queued Tk modification events invalidating the unchanged startup preview. Preserve invalidation on actual edits.
+- Frozen self-test checks startup preview and edit invalidation, writes a diagnostic report and exits without an error dialog. Build waits at most 90 seconds for the smoke test.
+
 ## 0.5.0
 - Authenticate a single Calculator window, recover its position before input, request foreground activation and explicitly clear the calculation.
 - Add exclusive workspace file copies, saved workflow search and isolated temporary text-field filling without submission.

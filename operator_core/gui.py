@@ -67,6 +67,7 @@ class Dashboard:
         self.label(left,"One command per line · English or Assamese",10,MUTED).pack(anchor="w",pady=(4,10))
         self.editor = self.textbox(left,7)
         self.editor.insert("1.0","list files")
+        self.editor.edit_modified(False)
         self.editor.bind("<<Modified>>", self.changed)
         row = self.row(left)
         self.button(row,"Preview", self.preview,BLUE).pack(side="left")
@@ -142,6 +143,10 @@ class Dashboard:
     def changed(self,event):
         if self.editor.edit_modified():
             self.editor.edit_modified(False)
+            # Tk can deliver a queued modification event after Preview.
+            # Only invalidate an approved snapshot when its text actually differs.
+            if self.reviewed is not None and self.source()==self.reviewed:
+                return
             self.invalidate()
             if not self.busy:
                 self.state.set("Ready")
@@ -156,6 +161,7 @@ class Dashboard:
         self.invalidate()
         try:
             text=self.source()
+            self.editor.edit_modified(False)
             plan=compile_flow(text)
             self.show("\n\n".join(f"{i}.  {describe(item)}" for i,item in enumerate(plan,1)))
             self.reviewed=text

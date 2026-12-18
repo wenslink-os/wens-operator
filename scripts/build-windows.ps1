@@ -11,8 +11,17 @@ try {
     & $python -m PyInstaller --noconfirm --clean --windowed --onedir --name WENS-Operator --paths $root --add-data "LICENSE;." --add-data "README.md;." --collect-submodules pywinauto --collect-submodules comtypes --hidden-import pyautogui --hidden-import PIL.ImageGrab packaging/launcher.py
     if ($LASTEXITCODE -ne 0) { throw "Application build failed." }
     $app = Join-Path $root "dist\WENS-Operator\WENS-Operator.exe"
-    $proc = Start-Process -FilePath $app -ArgumentList "--self-test" -PassThru -Wait
-    if ($proc.ExitCode -ne 0) { throw "Frozen app smoke test failed." }
+    $report = Join-Path (Split-Path -Parent $app) "self-test.txt"
+    Remove-Item $report -ErrorAction SilentlyContinue
+    $proc = Start-Process -FilePath $app -ArgumentList "--self-test" -PassThru
+    if (-not $proc.WaitForExit(90000)) {
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        throw "Frozen app smoke test timed out."
+    }
+    if (Test-Path $report) { Get-Content $report }
+    if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "Frozen app smoke test failed." }
+    if ((Get-Content $report -Raw) -notlike "PASS:*") { throw "Frozen app smoke report invalid." }
+    Remove-Item $report
     & $python -c "import shutil; shutil.make_archive('packaging/payload','zip','dist/WENS-Operator')"
     if ($LASTEXITCODE -ne 0) { throw "Payload packaging failed." }
     try {

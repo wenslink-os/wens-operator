@@ -9,6 +9,21 @@ from operator_core.gui import Dashboard
 
 
 class DashboardSmoke(unittest.TestCase):
+    def test_startup_preview_before_event_drain(self):
+        root=tk.Tk()
+        self.addCleanup(root.destroy)
+        with TemporaryDirectory() as folder:
+            view=Dashboard(root,Engine(folder))
+            view.preview()
+            root.update()
+            self.assertEqual(view.reviewed,"list files")
+            self.assertEqual(view.run_button["state"],"normal")
+            view.editor.insert("end","\nlist files")
+            root.update()
+            self.assertIsNone(view.reviewed)
+            self.assertEqual(view.run_button["state"],"disabled")
+
+
     def test_review_edit_run(self):
         root = tk.Tk()
         self.addCleanup(root.destroy)

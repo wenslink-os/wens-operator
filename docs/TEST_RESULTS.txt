@@ -50,6 +50,10 @@ test_local_response (test_planner.PlannerTests.test_local_response) ... ok
 test_model_cannot_add_shell_action (test_planner.PlannerTests.test_model_cannot_add_shell_action) ... ok
 test_rules_never_call_model (test_planner.PlannerTests.test_rules_never_call_model) ... ok
 test_unknown_without_opt_in (test_planner.PlannerTests.test_unknown_without_opt_in) ... ok
+test_preview_clears_pending_modified_flag (test_preview_events.PreviewEvents.test_preview_clears_pending_modified_flag) ... ok
+test_queued_event_same_snapshot (test_preview_events.PreviewEvents.test_queued_event_same_snapshot) ... ok
+test_real_edit_invalidates (test_preview_events.PreviewEvents.test_real_edit_invalidates) ... ok
+test_stale_snapshot_blocks_run_without_event (test_preview_events.PreviewEvents.test_stale_snapshot_blocks_run_without_event) ... ok
 test_assamese_words (test_release050.NewFeatures.test_assamese_words) ... ok
 test_auto_clear_and_guarded_window (test_release050.NewFeatures.test_auto_clear_and_guarded_window) ... ok
 test_boundary_shift (test_release050.NewFeatures.test_boundary_shift) ... ok
@@ -100,6 +104,6 @@ test_uncertain_blocks_followup (test_workflow.Workflows.test_uncertain_blocks_fo
 test_voice_cancel (test_workflow.Workflows.test_voice_cancel) ... ok
 
 ----------------------------------------------------------------------
-Ran 99 tests in 2.389s
+Ran 103 tests in 1.279s
 
 OK
