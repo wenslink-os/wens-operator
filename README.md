@@ -1,4 +1,4 @@
-# WENS Operator v0.2.0
+# WENS Operator v0.2.1
 
 An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.2 adds a bounded Windows desktop adapter and optional offline speech preview. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
@@ -77,6 +77,6 @@ Obtain a compatible local model from the [Vosk model catalog](https://alphacephe
 .\.venv\Scripts\python.exe -m operator_core voice --model-dir "G:\Models\vosk-model-small-en-us-0.15" --seconds 5
 ```
 
-For prerecorded audio, add `--wav path-to-16k-mono-16bit.wav` instead of microphone recording. The transcript is parsed into a preview only; it never triggers input. The microphone is explicitly activated for at most 15 seconds. Assamese speech recognition depends on a compatible model and is not validated. Assamese text commands remain supported. Live speech recognition has not been tested here.
+For prerecorded audio, add `--wav path-to-16k-mono-16bit.wav` instead of microphone recording. Wait for the explicit recording prompt before speaking. The result includes peak, RMS, and recorded duration for diagnosis, without storing audio. Use `--device INDEX` to choose a microphone (list devices with `python -m sounddevice`). The transcript is parsed into a preview only; it never triggers input. The microphone is explicitly activated for at most 15 seconds. Assamese speech recognition depends on a compatible model and is not validated. Assamese text commands remain supported. Live speech recognition has not been tested here.
 
 The advanced desktop and voice interfaces are currently CLI-based. The existing GUI covers the deterministic core.

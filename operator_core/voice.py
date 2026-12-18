@@ -1,6 +1,9 @@
 """Offline, user-initiated voice transcription. Never executes a command."""
 from __future__ import annotations
+import array
 import json
+import math
+import sys
 import wave
 from pathlib import Path
 from .core import OperatorError, parse_command
@@ -19,18 +22,21 @@ def read_wav(path):
     except (OSError, wave.Error) as exc:
         raise OperatorError("Unable to read WAV file.") from exc
 
-def microphone(seconds):
+def microphone(seconds, device=None):
     if not 1<=seconds<=15:
         raise OperatorError("Recording must be 1–15 seconds.")
     try:
         import sounddevice
-        with sounddevice.RawInputStream(samplerate=RATE, channels=1, dtype="int16") as stream:
+        with sounddevice.RawInputStream(samplerate=RATE, channels=1, dtype="int16", device=device) as stream:
+            print(f"Speak now for {seconds} seconds.", file=sys.stderr, flush=True)
             data, overflow = stream.read(seconds*RATE)
             if overflow:
                 raise OperatorError("Microphone input overflowed.")
             return bytes(data)
     except ImportError as exc:
         raise OperatorError("Install voice dependencies using install-windows.ps1 -Voice.") from exc
+    except OperatorError:
+        raise
     except Exception as exc:
         raise OperatorError(f"Microphone unavailable: {type(exc).__name__}") from exc
 
@@ -47,7 +53,18 @@ def transcribe(recognizer, pcm: bytes) -> str:
     except (ValueError, TypeError, RuntimeError, AttributeError) as exc:
         raise OperatorError("Local speech recognition failed.") from exc
 
-def voice_preview(model_path, wav_path=None, seconds=5):
+def audio_stats(pcm: bytes):
+    if not pcm or len(pcm)%2 or len(pcm)>RATE*2*15:
+        raise OperatorError("Invalid PCM length.")
+    samples=array.array("h")
+    samples.frombytes(bytes(pcm))
+    if sys.byteorder!="little":
+        samples.byteswap()
+    return {"peak":max(map(abs,samples)),
+            "rms":round(math.sqrt(sum(v*v for v in samples)/len(samples)),2),
+            "recorded_seconds":round(len(samples)/RATE,3)}
+
+def voice_preview(model_path, wav_path=None, seconds=5, device=None):
     path=Path(model_path).expanduser().resolve()
     if not path.is_dir():
         raise OperatorError("Provide a downloaded, extracted Vosk model directory.")
@@ -59,10 +76,13 @@ def voice_preview(model_path, wav_path=None, seconds=5):
         raise OperatorError("Install the optional voice dependencies first.") from exc
     except Exception as exc:
         raise OperatorError("Cannot load the Vosk model.") from exc
-    pcm=read_wav(wav_path) if wav_path else microphone(seconds)
+    if wav_path and device is not None:
+        raise OperatorError("--device applies only to microphone recording.")
+    pcm=read_wav(wav_path) if wav_path else microphone(seconds,device)
+    stats=audio_stats(pcm)
     text=transcribe(recognizer, pcm)
     try:
         plan=parse_command(text)
     except OperatorError:
         plan=None
-    return {"status":"preview","transcript":text,"plan":plan,"side_effects":False}
+    return {"status":"preview","transcript":text,"plan":plan,"audio":stats,"side_effects":False}

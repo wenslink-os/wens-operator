@@ -83,6 +83,10 @@ class DesktopTests(unittest.TestCase):
     def test_ocr_confidence(self):
         tsv="level\tpage_num\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t10\t10\t20\t20\t96\tSave\n5\t1\t1\t1\t1\t30\t10\t20\t20\t12\tNoise\n"
         self.assertEqual([w.text for w in parse_tsv(tsv)],["Save"])
+    def test_quotes_do_not_merge_tsv_rows(self):
+        header="level\tpage_num\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+        rows='5\t1\t1\t1\t1\t10\t10\t20\t20\t96\t"Default\n5\t1\t1\t1\t1\t40\t10\t20\t20\t95\tinput"\n'
+        self.assertEqual([w.text for w in parse_tsv(header+rows)],['"Default','input"'])
     @unittest.skipUnless(shutil.which("tesseract"),"Optional Tesseract not installed")
     def test_real_ocr(self):
         try:

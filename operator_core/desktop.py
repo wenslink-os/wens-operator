@@ -45,8 +45,8 @@ class Frame:
 def parse_tsv(tsv: str, confidence: float = 60) -> tuple[Word, ...]:
     result = []
     try:
-        for row in csv.DictReader(io.StringIO(tsv), delimiter="\t"):
-            if row.get("level") != "5" or not row.get("text", "").strip():
+        for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
+            if None in row or row.get("level") != "5" or not (row.get("text") or "").strip():
                 continue
             if float(row["conf"]) < confidence:
                 continue

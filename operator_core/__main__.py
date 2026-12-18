@@ -25,6 +25,7 @@ def main():
     voice.add_argument('--model-dir',required=True)
     voice.add_argument('--wav')
     voice.add_argument('--seconds',type=int,default=5)
+    voice.add_argument('--device',type=int,help='Optional microphone device index')
     args=p.parse_args()
     try:
         engine=Engine(args.root)
@@ -40,7 +41,7 @@ def main():
             result=execute_desktop(engine,args)
         elif args.mode=='voice':
             from .voice import voice_preview
-            result=voice_preview(args.model_dir,args.wav,args.seconds)
+            result=voice_preview(args.model_dir,args.wav,args.seconds,args.device)
         elif args.mode=='rollback': result=engine.rollback(args.run,approved=args.apply)
         else:
             with engine.lock(): result={'status':'verified','receipts':engine.history()}

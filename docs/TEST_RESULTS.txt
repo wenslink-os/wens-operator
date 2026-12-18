@@ -22,6 +22,7 @@ test_multiword (test_desktop.DesktopTests.test_multiword) ... ok
 test_no_cross_line (test_desktop.DesktopTests.test_no_cross_line) ... ok
 test_ocr_confidence (test_desktop.DesktopTests.test_ocr_confidence) ... ok
 test_preview_no_click (test_desktop.DesktopTests.test_preview_no_click) ... ok
+test_quotes_do_not_merge_tsv_rows (test_desktop.DesktopTests.test_quotes_do_not_merge_tsv_rows) ... ok
 test_real_ocr (test_desktop.DesktopTests.test_real_ocr) ... ok
 test_recovery_moved_label (test_desktop.DesktopTests.test_recovery_moved_label) ... ok
 test_typing_refuses_controls (test_desktop.DesktopTests.test_typing_refuses_controls) ... ok
@@ -35,13 +36,17 @@ test_local_response (test_planner.PlannerTests.test_local_response) ... ok
 test_model_cannot_add_shell_action (test_planner.PlannerTests.test_model_cannot_add_shell_action) ... ok
 test_rules_never_call_model (test_planner.PlannerTests.test_rules_never_call_model) ... ok
 test_unknown_without_opt_in (test_planner.PlannerTests.test_unknown_without_opt_in) ... ok
+test_audio_statistics (test_voice.VoiceTests.test_audio_statistics) ... ok
 test_malformed_recognizer_output (test_voice.VoiceTests.test_malformed_recognizer_output) ... ok
+test_microphone_buffer_conversion_and_device_selection (test_voice.VoiceTests.test_microphone_buffer_conversion_and_device_selection) ... Speak now for 1 seconds.
+ok
 test_rejects_oversized_pcm (test_voice.VoiceTests.test_rejects_oversized_pcm) ... ok
 test_rejects_wrong_sampling_rate (test_voice.VoiceTests.test_rejects_wrong_sampling_rate) ... ok
+test_silence_statistics (test_voice.VoiceTests.test_silence_statistics) ... ok
 test_transcription_no_execution (test_voice.VoiceTests.test_transcription_no_execution) ... ok
 test_wav_pcm (test_voice.VoiceTests.test_wav_pcm) ... ok
 
 ----------------------------------------------------------------------
-Ran 42 tests in 6.998s
+Ran 46 tests in 0.783s
 
 OK

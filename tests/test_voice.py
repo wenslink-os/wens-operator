@@ -1,10 +1,12 @@
+import struct
 import tempfile
+import sys
 import unittest
 import wave
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 from pathlib import Path
 from operator_core.core import OperatorError
-from operator_core.voice import read_wav, transcribe
+from operator_core.voice import audio_stats, microphone, read_wav, transcribe
 
 class VoiceTests(unittest.TestCase):
     def test_wav_pcm(self):
@@ -27,5 +29,21 @@ class VoiceTests(unittest.TestCase):
     def test_malformed_recognizer_output(self):
         model=Mock(); model.AcceptWaveform.return_value=False; model.FinalResult.return_value="not json"
         with self.assertRaises(OperatorError): transcribe(model,b"\0"*8000)
+
+    def test_audio_statistics(self):
+        raw=struct.pack("<hhhh",-32768,0,1000,-1000)
+        self.assertEqual(audio_stats(raw)["peak"],32768)
+        self.assertGreater(audio_stats(raw)["rms"],16000)
+
+    def test_silence_statistics(self):
+        self.assertEqual(audio_stats(b"\0\0"*16000),{"peak":0,"rms":0.0,"recorded_seconds":1.0})
+
+    def test_microphone_buffer_conversion_and_device_selection(self):
+        mod=MagicMock()
+        stream=mod.RawInputStream.return_value.__enter__.return_value
+        stream.read.return_value=(memoryview(b"\0\0"*16000),False)
+        with patch.dict(sys.modules,{"sounddevice":mod}):
+            self.assertEqual(len(microphone(1,2)),32000)
+        mod.RawInputStream.assert_called_once_with(samplerate=16000,channels=1,dtype="int16",device=2)
 
 if __name__=="__main__": unittest.main()

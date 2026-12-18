@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+- Fixed OCR TSV parsing so literal quote characters cannot merge subsequent rows.
+- Added explicit microphone recording prompt, PCM peak/RMS/duration diagnostics, and optional input device selection.
+- Windows foreground screen capture and OCR were observed on a user PC. Voice recognition and input dispatch still require hardware validation.
+
 ## 0.2.0
 - Added optional Windows foreground-window OCR, exact labels, confidence filtering, duplicate-label rejection, guard checks and bounded re-observation.
 - Added a distinct uncertain result and new visible-label evidence; no dispatched input is automatically replayed.
