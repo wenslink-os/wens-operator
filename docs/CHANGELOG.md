@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+- Add optional Windows UI Automation for authenticated Calculator digit buttons with exact AutomationId, process, visible/enabled and client bounds checks.
+- Verify numeric Calculator output against its native display element, never an OCR keypad digit.
+- Preserve bounded re-observation and OCR for non-numeric targets. Real Windows UIA retest required.
+
 ## 0.2.3
 - Identify Microsoft Calculator hosted in the trusted System32 ApplicationFrameHost by its visible child process and Windows package family.
 - Reject unknown or ambiguous hosted applications; preserve PID and package identity in foreground checks.

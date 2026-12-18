@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .core import OperatorError
+from .native import NativeState, is_calculator, query_calculator
 
 def sha(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
@@ -61,6 +62,7 @@ class Frame:
     window: Window
     digest: str
     words: tuple[Word, ...]
+    native: NativeState = NativeState()
 
 def parse_tsv(tsv: str, confidence: float = 60) -> tuple[Word, ...]:
     result = []
@@ -96,6 +98,29 @@ def unique_label(frame: Frame, label: str) -> tuple[int, int, int, int]:
     if len(matches) != 1:
         raise OperatorError(f"Expected exactly one label; found {len(matches)}.")
     return matches[0]
+
+def resolve_target(frame: Frame, label: str):
+    if is_calculator(frame.window) and re.fullmatch(r"[0-9]", label.strip()):
+        if frame.native.status != "observed":
+            raise OperatorError("Calculator digit input requires its native UIA adapter. Install requirements-desktop.txt and retry.")
+        candidates = [button.box for button in frame.native.buttons if button.digit == label.strip()]
+        if len(candidates) != 1:
+            raise OperatorError(f"Expected exactly one native digit button; found {len(candidates)}.")
+        return candidates[0], "native_uia"
+    return unique_label(frame, label), "ocr"
+
+def require_baseline(frame: Frame, expected: str | None):
+    if expected and is_calculator(frame.window) and re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", expected.strip()):
+        if frame.native.display is None:
+            raise OperatorError("Calculator display baseline unavailable; cannot verify a new result.")
+
+def expected_proof(frame: Frame, expected: str):
+    if is_calculator(frame.window) and re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", expected.strip()):
+        # A digit on a keypad is not a result. Do not use its OCR label as proof.
+        return "new_native_calculator_display" if frame.native.display == expected.strip() else None
+    if find_label(frame.words, expected):
+        return "new_visible_ocr_label"
+    return None
 
 def ocr_png(png: bytes, executable: str, language: str = "eng") -> tuple[Word, ...]:
     if not re.fullmatch(r"[A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*", language):
@@ -284,9 +309,10 @@ class WindowsBackend:
         image.save(buffer, format="PNG")
         png = buffer.getvalue()
         words = ocr_png(png, self.tesseract, self.language)
+        native = query_calculator(window)
         if self.current(allow_dirty=allow_dirty) != window:
             raise OperatorError("Foreground changed during OCR.")
-        return Frame(window, hashlib.sha256(png).hexdigest(), words)
+        return Frame(window, hashlib.sha256(png).hexdigest(), words, native)
 
     def click(self, window: Window, x: int, y: int):
         if self.current() != window:
@@ -316,6 +342,8 @@ class DesktopOperator:
         frame = self.backend.observe()
         return {"status": "observed", "window": frame.window.title, "executable": frame.window.executable,
                 "hosted_pid": frame.window.hosted_pid, "hosted_package": frame.window.hosted_package,
+                "native_status": frame.native.status, "native_display": frame.native.display,
+                "native_buttons": [{"digit": b.digit, "automation_id": b.automation_id, "box": b.box} for b in frame.native.buttons],
                 "frame_sha256": frame.digest, "words": [{"text": w.text, "box": w.box} for w in frame.words]}
 
     def perform(self, action: str, target: str, expected: str | None = None, approved: bool = False):
@@ -330,33 +358,35 @@ class DesktopOperator:
         first = self.backend.observe()
         if not input_allowed(first.window):
             raise OperatorError("Input requires an allowlisted executable or an authenticated Calculator package inside the trusted Windows host.")
-        if expected and find_label(first.words, expected):
+        require_baseline(first, expected)
+        if expected and expected_proof(first, expected):
             raise OperatorError("Expected label already exists; cannot prove a new outcome.")
-        box = unique_label(first, target) if action == "click" else None
+        box, locator = resolve_target(first, target) if action == "click" else (None, "keyboard")
         if not approved:
             return {"status": "preview", "action": action, "target": target,
-                    "window": first.window.title, "box": box, "expected": expected, "side_effects": False}
+                    "window": first.window.title, "box": box, "locator": locator, "expected": expected, "side_effects": False}
         # Bounded re-observation before dispatch. Never retry a dispatched input.
         recovered = 0
         for _ in range(2):
             second = self.backend.observe()
             if second.window != first.window:
                 raise OperatorError("Window identity changed; action cancelled.")
-            if expected and find_label(second.words, expected):
+            require_baseline(second, expected)
+            if expected and expected_proof(second, expected):
                 raise OperatorError("Expected label appeared before input; action cancelled.")
-            other = unique_label(second, target) if action == "click" else None
-            if action == "click" and other == box:
+            other, other_locator = resolve_target(second, target) if action == "click" else (None, "keyboard")
+            if action == "click" and other == box and other_locator == locator:
                 first = second
                 break
             if action == "type" and second.digest == first.digest:
                 first = second
                 break
-            first, box = second, other
+            first, box, locator = second, other, other_locator
             recovered += 1
         else:
             raise OperatorError("Target unstable; action cancelled before dispatch.")
         evidence = {"window_sha256": sha(first.window.title), "target_sha256": sha(target),
-                    "before_sha256": first.digest, "reobservations": recovered,
+                    "before_sha256": first.digest, "reobservations": recovered, "locator": locator,
                     "executable": first.window.executable, "hosted_package": first.window.hosted_package}
         try:
             if action == "click":
@@ -383,9 +413,10 @@ class DesktopOperator:
                 continue
             if not same_window(first.window, after.window, allow_dirty=action == "type"):
                 break
-            if find_label(after.words, expected):
+            proof = expected_proof(after, expected)
+            if proof:
                 return {"status": "verified", "evidence": {**evidence, "after_sha256": after.digest,
-                                                            "proof": "new_visible_ocr_label"}}
+                                                            "proof": proof}}
         return {"status": "uncertain", "evidence": {**evidence, "proof": "expected_label_not_observed", "retry": False}}
 
 def execute_desktop(engine, args):

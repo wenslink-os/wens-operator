@@ -1,4 +1,4 @@
-# WENS Operator v0.2.3
+# WENS Operator v0.2.4
 
 An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.2 adds a bounded Windows desktop adapter and optional offline speech preview. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
@@ -80,3 +80,7 @@ Obtain a compatible local model from the [Vosk model catalog](https://alphacephe
 For prerecorded audio, add `--wav path-to-16k-mono-16bit.wav` instead of microphone recording. Wait for the explicit recording prompt before speaking. The result includes peak, RMS, and recorded duration for diagnosis, without storing audio. Use `--device INDEX` to choose a microphone (list devices with `python -m sounddevice`). The transcript is parsed into a preview only; it never triggers input. The microphone is explicitly activated for at most 15 seconds. Assamese speech recognition depends on a compatible model and is not validated. Assamese text commands remain supported. Live speech recognition has not been tested here.
 
 The advanced desktop and voice interfaces are currently CLI-based. The existing GUI covers the deterministic core.
+
+### Hybrid Calculator detection
+
+For numeric Calculator clicks, the optional Windows UI Automation adapter uses exact Calculator digit AutomationIds owned by the verified process. This avoids confusing displayed numbers with buttons. It refuses an unavailable or ambiguous button instead of clicking an OCR digit. The optional CalculatorResults accessibility name can verify a new numeric display. Install the updated desktop requirements before testing; UIA remains limited to Calculator digits and is not a general desktop accessibility engine.

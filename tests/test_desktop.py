@@ -4,12 +4,13 @@ import shutil
 import unittest
 from unittest.mock import Mock
 from operator_core.core import OperatorError
+from operator_core.native import NativeButton, NativeState
 from operator_core.desktop import DesktopOperator, Frame, Window, Word, WindowsBackend, find_label, parse_tsv, ocr_png, same_window, select_hosted_calculator, input_allowed, CALCULATOR_PACKAGE
 
 WINDOW = Window(1, 10, "Untitled - Notepad", "notepad.exe", (100, 50, 600, 500))
 LINE = ("1","1","1","1")
-def frame(words, win=WINDOW, digest="one"):
-    return Frame(win,digest,tuple(Word(t,(x,10,x+20,30),LINE) for t,x in words))
+def frame(words, win=WINDOW, digest="one", native=NativeState()):
+    return Frame(win,digest,tuple(Word(t,(x,10,x+20,30),LINE) for t,x in words),native)
 def backend(*frames):
     b=Mock()
     b.observe.side_effect=frames
@@ -133,7 +134,8 @@ class DesktopTests(unittest.TestCase):
 
     def test_hosted_calculator_package_dispatch(self):
         verified=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
-        b=backend(frame([("7",10)],verified),frame([("7",10)],verified))
+        native=NativeState("observed",(NativeButton("7","num7Button",(10,10,30,30),90),),"0")
+        b=backend(frame([],verified,native=native),frame([],verified,native=native))
         result=DesktopOperator(b).perform("click","7",approved=True)
         self.assertEqual(result["status"],"dispatched")
         self.assertEqual(result["evidence"]["hosted_package"],CALCULATOR_PACKAGE)
@@ -143,7 +145,39 @@ class DesktopTests(unittest.TestCase):
         first=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
         second=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,91,CALCULATOR_PACKAGE)
         self.assertFalse(same_window(first,second,allow_dirty=True))
-        b=backend(frame([("7",10)],first),frame([("7",10)],second))
+        native=NativeState("observed",(NativeButton("7","num7Button",(10,10,30,30),90),),"0")
+        b=backend(frame([],first,native=native),frame([],second,native=native))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","7",approved=True)
+        b.click.assert_not_called()
+
+    def test_numeric_display_verified_not_keypad(self):
+        win=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
+        button=NativeButton("7","num7Button",(10,10,30,30),90)
+        before=frame([("7",10)],win,native=NativeState("observed",(button,),"0"))
+        after=frame([("7",10)],win,digest="new",native=NativeState("observed",(button,),"7"))
+        b=backend(before,before,after)
+        result=DesktopOperator(b,sleep=lambda _:None).perform("click","7","7",True)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["evidence"]["proof"],"new_native_calculator_display")
+        b.click.assert_called_once_with(win,120,70)
+
+    def test_numeric_requires_display_baseline(self):
+        win=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
+        button=NativeButton("7","num7Button",(10,10,30,30),90)
+        b=backend(frame([],win,native=NativeState("observed",(button,),None)))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","7","7",True)
+        b.click.assert_not_called()
+
+    def test_numeric_refuses_ocr_only(self):
+        win=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
+        b=backend(frame([("7",10)],win))
+        with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","7",approved=True)
+        b.click.assert_not_called()
+
+    def test_duplicate_native_digit_refused(self):
+        win=Window(3,20,"Calculator","applicationframehost.exe",WINDOW.bounds,90,CALCULATOR_PACKAGE)
+        button=NativeButton("7","num7Button",(10,10,30,30),90)
+        b=backend(frame([],win,native=NativeState("observed",(button,button),"0")))
         with self.assertRaises(OperatorError): DesktopOperator(b).perform("click","7",approved=True)
         b.click.assert_not_called()
 

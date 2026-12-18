@@ -17,6 +17,7 @@ test_ambiguous (test_desktop.DesktopTests.test_ambiguous) ... ok
 test_click_stable_coordinates (test_desktop.DesktopTests.test_click_stable_coordinates) ... ok
 test_dirty_title_allowed_only_after_input (test_desktop.DesktopTests.test_dirty_title_allowed_only_after_input) ... ok
 test_dispatch_exception_no_retry (test_desktop.DesktopTests.test_dispatch_exception_no_retry) ... ok
+test_duplicate_native_digit_refused (test_desktop.DesktopTests.test_duplicate_native_digit_refused) ... ok
 test_expected_already_present (test_desktop.DesktopTests.test_expected_already_present) ... ok
 test_host_title_alone_never_grants_input (test_desktop.DesktopTests.test_host_title_alone_never_grants_input) ... ok
 test_hosted_calculator_package_dispatch (test_desktop.DesktopTests.test_hosted_calculator_package_dispatch) ... ok
@@ -27,6 +28,9 @@ test_multiword (test_desktop.DesktopTests.test_multiword) ... ok
 test_native_type_continues_only_with_dirty_title (test_desktop.DesktopTests.test_native_type_continues_only_with_dirty_title) ... ok
 test_native_type_stops_on_different_document (test_desktop.DesktopTests.test_native_type_stops_on_different_document) ... ok
 test_no_cross_line (test_desktop.DesktopTests.test_no_cross_line) ... ok
+test_numeric_display_verified_not_keypad (test_desktop.DesktopTests.test_numeric_display_verified_not_keypad) ... ok
+test_numeric_refuses_ocr_only (test_desktop.DesktopTests.test_numeric_refuses_ocr_only) ... ok
+test_numeric_requires_display_baseline (test_desktop.DesktopTests.test_numeric_requires_display_baseline) ... ok
 test_ocr_confidence (test_desktop.DesktopTests.test_ocr_confidence) ... ok
 test_postcondition_accepts_dirty_title (test_desktop.DesktopTests.test_postcondition_accepts_dirty_title) ... ok
 test_preview_no_click (test_desktop.DesktopTests.test_preview_no_click) ... ok
@@ -40,6 +44,8 @@ test_verified_new_label (test_desktop.DesktopTests.test_verified_new_label) ... 
 test_wrong_app_never_dispatch (test_desktop.DesktopTests.test_wrong_app_never_dispatch) ... ok
 test_wrong_window_never_dispatch (test_desktop.DesktopTests.test_wrong_window_never_dispatch) ... ok
 test_cross_process_contention_and_release (test_locking.LockTests.test_cross_process_contention_and_release) ... ok
+test_exact_owned_visible_button (test_native.NativeTests.test_exact_owned_visible_button) ... ok
+test_generic_host_never_queries (test_native.NativeTests.test_generic_host_never_queries) ... ok
 test_local_response (test_planner.PlannerTests.test_local_response) ... ok
 test_model_cannot_add_shell_action (test_planner.PlannerTests.test_model_cannot_add_shell_action) ... ok
 test_rules_never_call_model (test_planner.PlannerTests.test_rules_never_call_model) ... ok
@@ -55,6 +61,6 @@ test_transcription_no_execution (test_voice.VoiceTests.test_transcription_no_exe
 test_wav_pcm (test_voice.VoiceTests.test_wav_pcm) ... ok
 
 ----------------------------------------------------------------------
-Ran 54 tests in 0.883s
+Ran 60 tests in 1.422s
 
 OK
