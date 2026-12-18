@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .voice import voice_preview
+from .memory import suggest
 from .workflow import compile_flow, load_flow, run_flow, save_flow
 
 BG, INK, MUTED, BLUE = "#f1f5f9", "#12253b", "#48627b", "#1359cd"
@@ -17,7 +18,9 @@ def describe(item):
     kind = item["action"]
     if kind == "calculate":
         plan = item["plan"]
-        return f'Calculator   {plan["expression"]} = {plan["answer"]}   (clear and focus within 15s)'
+        return f'Calculator   {plan["expression"]} = {plan["answer"]}   (focus and clear Calculator before input)'
+    if kind == "fill_form":
+        return f'Temporary form test (no submit)  {item["url"]}  {item["label"]}={item["value"]}'
     if kind == "verify_page":
         return f'Check page   {item["url"]}   for   {item["phrase"]}'
     return kind.replace("_", " ").title() + "   " + "   ".join(
@@ -33,6 +36,7 @@ class Dashboard:
         self.reviewed = None
         self.model = tk.StringVar()
         self.device = tk.StringVar()
+        self.speech = tk.StringVar(value="English")
         self.saved = tk.StringVar()
         self.state = tk.StringVar(value="Ready")
         self.controls = []
@@ -76,11 +80,13 @@ class Dashboard:
         self.button(row,"Load",self.load).pack(side="left",padx=5)
         self.button(row,"Save as",self.save).pack(side="left")
         self.refresh()
+        self.button(left,"Find related saved workflows",self.recall).pack(anchor="w")
         self.label(left,"Offline voice",11,INK,True).pack(anchor="w",pady=(10,4))
         row = self.row(left)
         ttk.Entry(row,textvariable=self.model,width=16).pack(side="left",expand=True,fill="x")
         self.button(row,"Model folder",self.folder).pack(side="left",padx=(6,0))
         row = self.row(left)
+        ttk.Combobox(row,textvariable=self.speech,values=("English","Assamese"),state="readonly",width=9).pack(side="left",padx=(0,6))
         self.label(row,"Mic ID",10,MUTED).pack(side="left")
         ttk.Entry(row,textvariable=self.device,width=5).pack(side="left",padx=8)
         self.button(row,"Listen 5s",self.listen,BLUE).pack(side="left")
@@ -214,7 +220,7 @@ class Dashboard:
                     self.state.set("Stopped" if self.stop.is_set() else "No command")
                     self.show("Recording discarded." if self.stop.is_set() else "No matching command. Check model and microphone.")
                 else:
-                    self.replace(value["transcript"])
+                    self.replace(value.get("command",value["transcript"]))
                     self.preview()
             else:
                 self.state.set(value["status"].title())
@@ -225,7 +231,7 @@ class Dashboard:
         self.root.after(75,self.poll)
 
     def folder(self):
-        folder=filedialog.askdirectory(title="Select extracted Vosk model")
+        folder=filedialog.askdirectory(title="Select local speech model")
         if folder:
             self.model.set(folder)
 
@@ -236,8 +242,24 @@ class Dashboard:
             return messagebox.showerror("Voice","Select a model folder. Mic ID must be blank or a number.")
         if self.source().strip() and not messagebox.askyesno("Voice","Replace editor text if a command is recognized?"):
             return
-        self.start(lambda:voice_preview(model,device=int(device) if device else None,commands=True,stop=self.stop,
-                   on_ready=lambda:self.events.put(("step","Speak now for 5 seconds."))),"Loading voice")
+        language=self.speech.get()
+        def recognize():
+            opts=dict(device=int(device) if device else None,stop=self.stop,
+                      on_ready=lambda:self.events.put(("step","Speak now for 5 seconds.")))
+            if language=="Assamese":
+                from .assamese import assamese_preview
+                return assamese_preview(model,**opts)
+            return voice_preview(model,commands=True,**opts)
+        self.start(recognize,"Loading voice")
+
+    def recall(self):
+        self.invalidate()
+        names=suggest(self.engine,self.source())
+        self.combo["values"]=names
+        if names:
+            self.saved.set(names[0])
+        self.show("Related saved workflows:\n"+"\n".join(names) if names else "No saved workflow matches.")
+        self.state.set("Suggestions")
 
     def refresh(self):
         self.combo["values"]=sorted(p.name[5:-4] for p in self.engine.root.glob("flow-*.txt") if not p.is_symlink())
@@ -278,6 +300,8 @@ def re_device(value):
 
 
 def launch(engine):
+    from .desktop import configure_dpi
+    configure_dpi()
     root=tk.Tk()
     Dashboard(root,engine)
     root.mainloop()

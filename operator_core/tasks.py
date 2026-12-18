@@ -73,7 +73,7 @@ def target(frame, key):
     return buttons[0].box
 
 
-def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, progress=lambda msg: None):
+def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, progress=lambda msg: None, expected_window=None):
     rows = []
     expected = "0"
     window = None
@@ -87,6 +87,8 @@ def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, pr
                 checkpoint()
                 frame = backend.observe()
                 if window is None:
+                    if expected_window is not None and frame.window!=expected_window:
+                        raise OperatorError("Prepared Calculator changed.")
                     window = frame.window
                     if not input_allowed(window) or not is_calculator(window):
                         raise OperatorError("Calculator only.")

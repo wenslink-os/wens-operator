@@ -1,6 +1,6 @@
-# WENS Operator v0.4.0
+# WENS Operator v0.5.0
 
-An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.4 adds a local workflow dashboard and optional browser text checks. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
+An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.5 adds Calculator window preparation, local workflow suggestions, optional Assamese speech preview and temporary form checks. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
 
 ## Quick start
 
@@ -20,7 +20,7 @@ Tkinter must be available to launch the optional desktop UI. Windows Python comm
 
 Launch with `python -m operator_core gui`. Enter one command per line and select **Preview**. Review the exact actions and destinations, then select **Approve & run**. Any editor change invalidates the preview. The activity pane shows progress, Calculator countdown, step outcomes and the last 50 receipts. The editor initially contains a harmless file listing.
 
-For a first Windows test use the following three lines. When Calculator opens, select Standard mode, press C and keep it focused during the countdown and execution. An app launch reports dispatched even when the calculation itself is verified. Use Tesseract on PATH.
+For a first Windows test use the following three lines. Open Standard Calculator only once. The workflow attempts to authenticate, reposition and focus it, then presses C to clear its current expression. Keep Calculator focused during execution. If Windows denies activation, click its window before the countdown ends. An app launch reports dispatched even when the calculation itself is verified. Use Tesseract on PATH.
 
 ```text
 open calculator
@@ -46,9 +46,39 @@ python -m operator_core flow "note demo.txt: Hello" "check demo.txt" --apply
 - Workflows accept up to 20 actions. The whole plan is parsed before execution. A failed or uncertain step stops the rest. A successful app or default-browser launch only confirms dispatch. A workflow containing a dispatch reports dispatched unless stopped or an error occurs.
 - **Stop** or Esc while the dashboard has focus requests cancellation between operations and before Calculator clicks. Move the pointer to a primary-screen corner for PyAutoGUI failsafe when Calculator is focused. Pending actions stop at checkpoints. An OS action already sent, OCR, loading a model or a browser request can finish. Stop does not undo earlier actions or close other apps. Review receipts before any rerun.
 - **Save as** deliberately saves editor text in plain text under the workspace as `flow-NAME.txt`. Use simple ASCII names. Existing names are never overwritten. Do not save credentials or sensitive text. Loading a saved flow previews it and requires fresh approval. Removing its file when idle deletes the saved workflow.
-- **Offline voice** uses the extracted English Vosk model folder and optional microphone index. Choose **Listen 5s**, wait for the prompt and say "seven plus five" or "list files". A recognized command replaces the editor after confirmation and needs approval. No audio is saved by the dashboard. Assamese support is for typed commands. Microphone quality and recognition vary.
+- **Offline voice** uses the extracted English Vosk model folder and optional microphone index. Choose **Listen 5s**, wait for the prompt and say "seven plus five" or "list files". A recognized command replaces the editor after confirmation and needs approval. No audio is saved by the dashboard. Select Assamese and a compatible local multilingual Whisper model to use the optional Assamese speech path (see below). Microphone quality and recognition vary.
 - Browser verification is optional. Install with `python -m pip install -r requirements-browser.txt` then `python -m playwright install chromium --only-shell`. Try `verify page https://example.org/ Example Domain` or `পৃষ্ঠা পৰীক্ষা কৰক https://example.org/ Example Domain`. This uses a fresh headless Chromium page with scripts disabled, reads body text and checks a case-insensitive phrase. Only use trusted public pages. Requests may follow redirects. The browser does not share your signed-in session. Dynamic sites may fail. This is a text check, not verification of a transaction. The separate `open https://...` action uses your default browser.
 - Optional local checks on a graphical desktop: `python -m unittest discover -s tests -p smoke_dashboard.py -v` and `python -m unittest discover -s tests -p smoke_browser.py -v`. The browser test uses an intercepted fixture. These checks are separate from the default unit tests.
+
+## Version 0.5 additions
+
+- Calculator workflow preparation tries only one visible, non-minimized authenticated Calculator. It may move the window inside the primary screen, focus it and **clear the current calculation**. Review this before approval. A denied focus request requires user focus. No input is sent to an ambiguous window. Once any input is dispatched, no automatic replay occurs. The standalone `task` CLI still uses manual preparation.
+- Workspace-only copying: `copy file demo.txt demo-copy.txt` (Assamese: `ফাইল কপি কৰক demo.txt demo-copy.txt`). Maximum 16 MiB. Destination must not exist. User files outside the workspace are not managed.
+- Find related saved workflows ranks existing explicitly saved workflow names by overlapping words. Suggestions do not execute automatically.
+- Temporary form checks: `fill form https://example.org/ {"label":"Name","value":"Demo"}`. Use an authorized page with a static labeled text field. The exact final URL must match. Scripts are disabled and networking is blocked before filling. The browser verifies the value and closes the temporary session. No submit, login, payment or persistent browser session. Do not enter secrets. The example site above illustrates syntax, not an actual form endpoint.
+
+### Assamese speech (optional, source installation)
+
+Use a downloaded multilingual CTranslate2 Whisper model with `model.bin`, `config.json` and `tokenizer.json`. A multilingual base or small model is preferable to an English-only model. Install `requirements-assamese.txt` in the existing Python 3.12 virtual environment. The model runs locally on CPU with int8, and recognition quality is hardware/model dependent. No model is bundled. Select the Assamese option in the dashboard or run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-assamese.txt
+.\.venv\Scripts\python.exe -m operator_core voice --speech-language as --model-dir "G:\Models\whisper-multilingual" --device 1 --seconds 5
+```
+
+Try "সাত যোগ পাঁচ". A matching transcription provides a preview only. The number-word mapping covers zero through nine. Other speech may need typed corrections. The Assamese path is experimental and has not been tested against real speech.
+
+### Windows executable and installer
+
+From a Windows checkout with an existing virtual environment:
+
+```powershell
+.\scripts\build-windows.ps1
+```
+
+This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
+
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.5.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 

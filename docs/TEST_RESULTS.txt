@@ -50,6 +50,16 @@ test_local_response (test_planner.PlannerTests.test_local_response) ... ok
 test_model_cannot_add_shell_action (test_planner.PlannerTests.test_model_cannot_add_shell_action) ... ok
 test_rules_never_call_model (test_planner.PlannerTests.test_rules_never_call_model) ... ok
 test_unknown_without_opt_in (test_planner.PlannerTests.test_unknown_without_opt_in) ... ok
+test_assamese_words (test_release050.NewFeatures.test_assamese_words) ... ok
+test_auto_clear_and_guarded_window (test_release050.NewFeatures.test_auto_clear_and_guarded_window) ... ok
+test_boundary_shift (test_release050.NewFeatures.test_boundary_shift) ... ok
+test_copy_exclusive (test_release050.NewFeatures.test_copy_exclusive) ... ok
+test_form_local_value (test_release050.NewFeatures.test_form_local_value) ... ok
+test_form_preview_only (test_release050.NewFeatures.test_form_preview_only) ... ok
+test_form_reject_redirect (test_release050.NewFeatures.test_form_reject_redirect) ... ok
+test_missing_clear_never_clicks (test_release050.NewFeatures.test_missing_clear_never_clicks) ... ok
+test_saved_suggestions (test_release050.NewFeatures.test_saved_suggestions) ... ok
+test_unique_window (test_release050.NewFeatures.test_unique_window) ... ok
 test_conflicting_ocr_stops (test_tasks.TaskTests.test_conflicting_ocr_stops) ... ok
 test_crosscheck (test_tasks.TaskTests.test_crosscheck) ... ok
 test_error_after_possible_input (test_tasks.TaskTests.test_error_after_possible_input) ... ok
@@ -90,6 +100,6 @@ test_uncertain_blocks_followup (test_workflow.Workflows.test_uncertain_blocks_fo
 test_voice_cancel (test_workflow.Workflows.test_voice_cancel) ... ok
 
 ----------------------------------------------------------------------
-Ran 89 tests in 1.961s
+Ran 99 tests in 2.389s
 
 OK

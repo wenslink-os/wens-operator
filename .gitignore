@@ -2,3 +2,8 @@ __pycache__/
 *.py[cod]
 .venv/
 .wens-operator/
+
+build/
+dist/
+*.spec
+packaging/payload.zip

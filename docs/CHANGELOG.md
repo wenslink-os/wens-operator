@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+- Authenticate a single Calculator window, recover its position before input, request foreground activation and explicitly clear the calculation.
+- Add exclusive workspace file copies, saved workflow search and isolated temporary text-field filling without submission.
+- Add optional CPU-based local Assamese speech preview with multilingual Whisper.
+- Add Windows PyInstaller build and per-user setup source with CI artifact job.
+- Real Windows focus recovery, Assamese speech and installer binary need Windows validation.
+
 ## 0.4.0
 - Add a threaded Tk dashboard with explicit preview, approval, per-step progress, saved workflows and cooperative stop.
 - Add an English voice preview to the dashboard and English/Assamese typed workflows to the CLI and GUI.

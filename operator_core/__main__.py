@@ -37,6 +37,7 @@ def main():
     voice.add_argument('--seconds',type=int,default=5)
     voice.add_argument('--device',type=int,help='Optional microphone device index')
     voice.add_argument('--commands',action='store_true',help='Use a restricted English command vocabulary')
+    voice.add_argument('--speech-language',choices=['en','as'],default='en')
     args=p.parse_args()
     try:
         engine=Engine(args.root)
@@ -57,8 +58,12 @@ def main():
             from .tasks import execute_task
             result=execute_task(engine,args)
         elif args.mode=='voice':
-            from .voice import voice_preview
-            result=voice_preview(args.model_dir,args.wav,args.seconds,args.device,args.commands)
+            if args.speech_language=='as':
+                from .assamese import assamese_preview
+                result=assamese_preview(args.model_dir,args.wav,args.seconds,args.device)
+            else:
+                from .voice import voice_preview
+                result=voice_preview(args.model_dir,args.wav,args.seconds,args.device,args.commands)
         elif args.mode=='rollback': result=engine.rollback(args.run,approved=args.apply)
         else:
             with engine.lock(): result={'status':'verified','receipts':engine.history()}

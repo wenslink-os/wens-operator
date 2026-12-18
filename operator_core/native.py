@@ -18,7 +18,7 @@ class NativeState:
     display_box: tuple[int,int,int,int] | None = None
 
 OP_KEYS = {"plusButton": "+", "minusButton": "-", "multiplyButton": "*",
-           "divideButton": "/", "equalButton": "="}
+           "divideButton": "/", "equalButton": "=", "clearButton": "C"}
 
 DIGITS = re.compile(r"num([0-9])Button\Z")
 CALCULATOR_FAMILY = "Microsoft.WindowsCalculator_8wekyb3d8bbwe"

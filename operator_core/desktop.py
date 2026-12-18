@@ -162,6 +162,35 @@ def input_allowed(window: Window) -> bool:
             window.hosted_pid is not None and window.hosted_pid > 0 and
             window.hosted_pid != window.pid and window.hosted_package == CALCULATOR_PACKAGE)
 
+def configure_dpi():
+    if sys.platform == "win32":
+        try:
+            ctypes.WinDLL("user32").SetProcessDPIAware()
+        except (AttributeError, OSError):
+            pass
+
+
+def screen_shift(bounds, size, margin=16):
+    l,t,r,b=bounds
+    w,h=size
+    if 0 <= l < r <= w and 0 <= t < b <= h:
+        return 0,0
+    if not 0 < r-l <= w-2*margin or not 0 < b-t <= h-2*margin:
+        raise OperatorError("Calculator is too large for the primary screen. Resize it.")
+    return (w-(r-l))//2-l, (h-(b-t))//2-t
+
+
+def window_key(window):
+    return (window.handle,window.pid,window.title,window.executable,
+            window.hosted_pid,window.hosted_package)
+
+
+def choose_calculator(candidates):
+    if len(candidates)!=1:
+        raise OperatorError("Open exactly one authenticated Calculator window.")
+    return candidates[0]
+
+
 class WindowsBackend:
     """Load optional screen/input dependencies only for desktop commands."""
     def __init__(self, title: str, tesseract: str = "tesseract", language: str = "eng"):
@@ -174,10 +203,7 @@ class WindowsBackend:
         self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         self.wt = wt
         # Set awareness before importing PyAutoGUI to keep capture and input coordinates aligned.
-        try:
-            self.user.SetProcessDPIAware()
-        except AttributeError:
-            pass
+        configure_dpi()
         try:
             import pyautogui
             from PIL import ImageGrab
@@ -195,6 +221,17 @@ class WindowsBackend:
         self.user.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
         self.user.GetWindowThreadProcessId.restype = wt.DWORD
         self.enum_callback = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+        self.user.EnumWindows.argtypes = [self.enum_callback, wt.LPARAM]
+        self.user.EnumWindows.restype = wt.BOOL
+        self.user.IsIconic.argtypes = [wt.HWND]
+        self.user.IsIconic.restype = wt.BOOL
+        self.user.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+        self.user.GetWindowRect.restype = wt.BOOL
+        self.user.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
+                                           ctypes.c_int, ctypes.c_int, wt.UINT]
+        self.user.SetWindowPos.restype = wt.BOOL
+        self.user.SetForegroundWindow.argtypes = [wt.HWND]
+        self.user.SetForegroundWindow.restype = wt.BOOL
         self.user.EnumChildWindows.argtypes = [wt.HWND, self.enum_callback, wt.LPARAM]
         self.user.EnumChildWindows.restype = wt.BOOL
         self.user.IsWindowVisible.argtypes = [wt.HWND]
@@ -262,8 +299,10 @@ class WindowsBackend:
         return select_hosted_calculator((pid, self._package_family(pid)) for pid in children)
 
     def current(self, allow_dirty: bool = False) -> Window:
+        return self.identify(self.user.GetForegroundWindow(), allow_dirty=allow_dirty)
+
+    def identify(self, hwnd, allow_dirty=False, fit=True, authenticate=False):
         wt = self.wt
-        hwnd = self.user.GetForegroundWindow()
         if not hwnd:
             raise OperatorError("No foreground window.")
         size = self.user.GetWindowTextLengthW(hwnd)
@@ -292,12 +331,59 @@ class WindowsBackend:
             raise OperatorError("Cannot locate foreground client area.")
         bounds = (point.x, point.y, point.x+rect.right, point.y+rect.bottom)
         width, height = self.pointer.size()
-        if bounds[0]<0 or bounds[1]<0 or bounds[2]>width or bounds[3]>height or bounds[2]<=bounds[0] or bounds[3]<=bounds[1]:
+        if fit and (bounds[0]<0 or bounds[1]<0 or bounds[2]>width or bounds[3]>height or bounds[2]<=bounds[0] or bounds[3]<=bounds[1]):
             raise OperatorError("Window must fit entirely on the primary screen.")
         hosted_pid, hosted_package = (None, None)
         if executable == "applicationframehost.exe":
             hosted_pid, hosted_package = self._hosted_calculator(hwnd, pid.value, host_path)
-        return Window(int(hwnd), pid.value, title.value, executable, bounds, hosted_pid, hosted_package)
+        window = Window(int(hwnd), pid.value, title.value, executable, bounds, hosted_pid, hosted_package)
+        if authenticate:
+            if not is_calculator(window):
+                raise OperatorError("Calculator identity not verified.")
+            if executable != "applicationframehost.exe":
+                family = self._package_family(pid.value)
+                system_dir = ctypes.create_unicode_buffer(32768)
+                n = self.kernel.GetSystemDirectoryW(system_dir, len(system_dir))
+                legacy = (0<n<len(system_dir) and
+                          os.path.normcase(os.path.normpath(host_path)) ==
+                          os.path.normcase(os.path.join(system_dir.value,"calc.exe")))
+                if not legacy and (family or "").casefold()!=CALCULATOR_PACKAGE.casefold():
+                    raise OperatorError("Untrusted Calculator executable.")
+        return window
+
+    def find_calculator(self):
+        candidates=[]
+        @self.enum_callback
+        def visit(hwnd, _):
+            if self.user.IsWindowVisible(hwnd) and not self.user.IsIconic(hwnd):
+                try:
+                    candidates.append(self.identify(hwnd,fit=False,authenticate=True))
+                except OperatorError:
+                    pass
+            return True
+        if not self.user.EnumWindows(visit,0):
+            raise OperatorError("Window enumeration failed.")
+        return choose_calculator(candidates)
+
+    def prepare_calculator(self, checkpoint):
+        target=self.find_calculator()
+        checkpoint()
+        fresh=self.identify(target.handle,fit=False,authenticate=True)
+        if window_key(fresh)!=window_key(target):
+            raise OperatorError("Calculator identity changed.")
+        dx,dy=screen_shift(fresh.bounds,self.pointer.size())
+        if dx or dy:
+            rect=self.wt.RECT()
+            if not self.user.GetWindowRect(target.handle,ctypes.byref(rect)):
+                raise OperatorError("Cannot locate Calculator outer bounds.")
+            checkpoint()
+            if not self.user.SetWindowPos(target.handle,None,rect.left+dx,rect.top+dy,0,0,0x0015):
+                raise OperatorError("Cannot move Calculator inside the primary screen.")
+        checkpoint()
+        self.user.SetForegroundWindow(target.handle)
+        # Windows may refuse activation. Never bypass the operating system's focus rules.
+        return target
+
 
     def observe(self, allow_dirty: bool = False) -> Frame:
         window = self.current(allow_dirty=allow_dirty)

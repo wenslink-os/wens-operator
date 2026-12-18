@@ -2,12 +2,13 @@
 import json
 import re
 import uuid
+import hashlib
 from threading import Event
 from urllib.parse import urlsplit
 
 from .core import OperatorError, name_ok, parse_command, validate
-from .desktop import WindowsBackend, sha
-from .tasks import perform_task, plan_task
+from .desktop import WindowsBackend, sha, window_key
+from .tasks import perform_task, plan_task, target, screen
 
 
 def compile_flow(text):
@@ -22,7 +23,25 @@ def compile_flow(text):
             continue
         try:
             match = re.fullmatch(r"(?:verify page|পৃষ্ঠা পৰীক্ষা কৰক) (\S+) (.+)", line, re.I)
-            if match:
+            copy = re.fullmatch(r"(?:copy file|ফাইল কপি কৰক) (\S+) (\S+)",line,re.I)
+            form = re.fullmatch(r"fill form (\S+) (.+)",line,re.I)
+            if copy:
+                source,dest=map(name_ok,copy.groups())
+                if source.casefold()==dest.casefold():
+                    raise OperatorError("Source and destination must differ.")
+                actions.append({"action":"copy_file","source":source,"destination":dest})
+            elif form:
+                url,payload=form.groups()
+                validate([{"action":"open_url","url":url}])
+                parts=urlsplit(url)
+                data=json.loads(payload)
+                if ("\\" in url or parts.port not in (443,None) or not isinstance(data,dict)
+                        or set(data)!={"label","value"} or
+                        not isinstance(data["label"],str) or not 1<=len(data["label"])<=120 or
+                        not isinstance(data["value"],str) or len(data["value"])>500):
+                    raise OperatorError("Use HTTPS and JSON label/value strings.")
+                actions.append({"action":"fill_form","url":url,**data})
+            elif match:
                 url, phrase = match.groups()
                 validate([{"action":"open_url", "url":url}])
                 parts = urlsplit(url)
@@ -85,7 +104,7 @@ def check_page(page, url, phrase, stop):
                         "phrase_sha256":sha(phrase), "http_status":reply.status}
 
 
-def browse(url, phrase, stop):
+def browse(url, phrase, stop, form=None):
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
@@ -105,6 +124,9 @@ def browse(url, phrase, stop):
                     else:
                         route.abort()
                 page.route("**/*", route_request)
+                if form is not None:
+                    from .form import fill_form
+                    return fill_form(page,url,form["label"],form["value"],lambda:guard(stop))
                 return check_page(page, url, phrase, stop)
             finally:
                 browser.close()
@@ -117,13 +139,70 @@ def browse(url, phrase, stop):
 def calculate(plan, stop, emit, delay):
     backend = WindowsBackend("Calculator", "tesseract", "eng")
     backend.stop_check = lambda: guard(stop)
-    for seconds in range(delay, 0, -1):
-        emit(f"Clear and focus Calculator within {seconds}s")
+    # Window recovery is allowed only before any input. No retry after clear or calculation.
+    selected=None
+    for seconds in range(delay, -1, -1):
+        guard(stop)
+        try:
+            selected=backend.prepare_calculator(lambda:guard(stop))
+            current=backend.current()
+            if window_key(current)==window_key(selected):
+                break
+        except OperatorError:
+            pass
+        if seconds==0:
+            raise OperatorError("Open exactly one Calculator on the primary screen and focus it.")
+        emit(f"Waiting for Calculator focus: {seconds}s")
         if stop.wait(1):
             guard(stop)
-    guard(stop)
-    result = perform_task(backend, plan, checkpoint=lambda: guard(stop), progress=emit)
+    try:
+        pre=backend.observe()
+        if window_key(pre.window)!=window_key(selected):
+            raise OperatorError("Calculator changed.")
+        for key in {x["key"] for x in plan["steps"]} | {"C"}:
+            target(pre,key)
+        box=target(pre,"C")
+        again=backend.observe()
+        if again.window!=pre.window or target(again,"C")!=box:
+            raise OperatorError("Calculator clear control moved.")
+        guard(stop)
+    except OperatorError as exc:
+        return "failed", {"reason":str(exc),"retry":False}
+    try:
+        x,y,r,b=box
+        backend.click(again.window,again.window.bounds[0]+(x+r)//2,again.window.bounds[1]+(y+b)//2)
+        if stop.wait(.25):
+            guard(stop)
+        after=backend.observe()
+        if after.window!=again.window or screen(after)[0]!="0":
+            raise OperatorError("Calculator clear not verified.")
+        emit("Calculator cleared; display 0 verified")
+        result = perform_task(backend, plan, checkpoint=lambda: guard(stop), progress=emit,
+                              expected_window=after.window)
+        result["evidence"]["clear"]={"status":"zero_observed","after_sha256":after.digest}
+        if result["status"]=="failed":
+            result["status"]="uncertain"
+    except Exception as exc:
+        return "uncertain", {"reason":str(exc) if isinstance(exc,OperatorError) else type(exc).__name__,
+                             "retry":False}
     return result["status"], result["evidence"]
+
+
+def copy_file(engine, item, stop):
+    src,dst=engine.path(item["source"]),engine.path(item["destination"])
+    if not src.is_file() or src.stat().st_size>16*1024*1024:
+        raise OperatorError("Source must be a workspace file up to 16 MiB.")
+    guard(stop)
+    with src.open("rb") as r:
+        data=r.read(16*1024*1024+1)
+    if len(data)>16*1024*1024:
+        raise OperatorError("File too large.")
+    guard(stop)
+    with dst.open("xb") as out:
+        out.write(data)
+    if dst.read_bytes()!=data:
+        raise OperatorError("Copy verification failed.")
+    return "verified", {"source":src.name,"destination":dst.name,"sha256":hashlib.sha256(data).hexdigest()}
 
 
 def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: None, delay=15):
@@ -145,12 +224,16 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
                     status, evidence = calculate(item["plan"], stop, emit, delay)
                 elif action == "verify_page":
                     status, evidence = browse(item["url"], item["phrase"], stop)
+                elif action == "fill_form":
+                    status, evidence = browse(item["url"],None,stop,form=item)
+                elif action == "copy_file":
+                    status, evidence = copy_file(engine,item,stop)
                 else:
                     status, evidence = engine.apply(item)
             except Stopped as exc:
                 status, evidence = "stopped", {"reason":str(exc)}
             except Exception as exc:
-                status = "uncertain" if action in ("open_app","open_url","write_note","calculate") else "failed"
+                status = "uncertain" if action in ("open_app","open_url","write_note","calculate","copy_file","fill_form") else "failed"
                 evidence = {"reason":str(exc) if isinstance(exc, OperatorError) else type(exc).__name__}
             try:
                 receipts.append(engine.record(run, action, status, evidence))
