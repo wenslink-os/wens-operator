@@ -1,3 +1,7 @@
+v1.0.0 local verification: python -m unittest discover -s tests -q
+172 tests passed on Linux. Managed process tests simulate runtime responses.
+Windows installation, live managed server and GPU tests remain pending.
+
 v0.9.1 local verification: python -m unittest discover -s tests -q
 163 tests passed on Linux, including the observed bare Qwen command regression.
 Updated Windows binary and live local-model integration require target verification.

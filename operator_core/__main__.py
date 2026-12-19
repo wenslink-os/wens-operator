@@ -31,10 +31,13 @@ def main():
     forget.add_argument('--apply',action='store_true')
     diagnosis=sub.add_parser('diagnose',help='Explain recorded outcomes without retrying')
     diagnosis.add_argument('--run')
+    recovery=sub.add_parser('recover',help='Preview a read-only receipt follow-up')
+    recovery.add_argument('--run')
     audit=sub.add_parser('audit',help='Verify receipt chain and recorded workspace file hashes')
     audit.add_argument('--run')
     runs=sub.add_parser('runs',help='List summaries of persistent workflow receipts')
     runs.add_argument('--limit',type=int,default=20)
+    sub.add_parser('doctor',help='Inspect optional dependencies without running them')
     sub.add_parser('resources',help='Observe available system RAM and workspace disk')
     outcome=sub.add_parser('outcomes',help='Summarize verified receipt statuses')
     outcome.add_argument('--limit',type=int,default=20)
@@ -83,6 +86,9 @@ def main():
         if args.mode=='flow':
             from .workflow import run_flow
             result=run_flow(engine,'\n'.join(args.lines),approved=args.apply,emit=lambda m:print(m,file=sys.stderr,flush=True))
+        elif args.mode=='doctor':
+            from .doctor import inspect_dependencies
+            result=inspect_dependencies(engine)
         elif args.mode=='resources':
             from .resources import snapshot
             result=snapshot(engine.root)
@@ -139,6 +145,9 @@ def main():
                 result=forget(engine,args.request,approved=args.apply)
             else:
                 result=memories(engine)
+        elif args.mode=='recover':
+            from .reasoning import recovery_preview
+            result=recovery_preview(engine,args.run)
         elif args.mode=='diagnose':
             from .reasoning import diagnose
             result=diagnose(engine,args.run)

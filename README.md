@@ -1,4 +1,4 @@
-# WENS Operator v0.9.1
+# WENS Operator v1.0.0
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -93,7 +93,7 @@ From a Windows checkout with an existing virtual environment:
 
 This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup-v<version>-<build-id>.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.9.1`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\1.0.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 
@@ -304,3 +304,61 @@ supported command (as observed with a Qwen 1.5B model), validate it with the sam
 workflow compiler and display it as a preview requiring approval. Unstructured
 multi-line output, malformed JSON, unsupported commands and incomplete replies
 are rejected. The response format is reported in the preview.
+
+## v1.0.0: Managed local AI and release readiness
+
+The Tools menu provides **Start managed Local AI** and **Stop managed Local AI**.
+Select a trusted, separately installed llama.cpp server executable and a local
+GGUF file. No executable or model is bundled, downloaded or started without the
+user's selection and confirmation. The dashboard starts a child process on an
+available loopback port with a random ephemeral bearer key, checks readiness and
+rejects a server that accepts unauthenticated inference. The key stays out of
+saved workflow data and receipts. After startup, Draft can use the owned server
+without asking again for a port. The existing manual-server option remains
+available. Normal dashboard closure stops the owned process; a crash or forced
+termination may require manually stopping the orphaned server. No external
+listener is adopted or terminated.
+
+| Profile | Context | Threads | GPU layers |
+|---|---:|---:|---:|
+| low-ram | 1024 | 4 | 0 |
+| cpu | 2048 | 6 | 0 |
+| gpu | 2048 | 4 | 99 requested |
+
+These are conservative presets, not measured hardware optimization. GPU mode
+requires a compatible llama.cpp GPU build and driver; actual GPU placement and
+speed must be verified separately. The memory check requires free RAM of at
+least the GGUF file size plus 768 MiB when the OS reports available memory; it
+is not a guarantee against allocation failures. Low-RAM mode may not fit long
+prompts. Managed server startup has a 120-second time limit.
+
+Additional Windows-only fixed app launch commands:
+
+```text
+open character map
+open system information
+open task manager
+```
+
+These launch the predefined Windows executables only; they are not verified app
+opening, and no input automation for these applications is added. Dependency
+checks and plan warnings are observations, not permission to dispatch. If the
+workflow failed, recovery proposes only a read-only follow-up when supported:
+
+```powershell
+python -m operator_core doctor
+python -m operator_core recover
+python scripts/benchmark.py
+```
+
+The recovery preview does not repeat any completed or failed action and must
+still be reviewed. The benchmark measures only rule planning and workspace
+preflight, not model generation speed or desktop automation.
+
+### Tagged release
+
+After target-machine quality checks and a clean CI run, create a matching tag
+(`v1.0.0` for this version). The tag workflow tests the source, builds and
+smoke-tests the Windows installer and creates a draft GitHub Release with the
+installer and its SHA-256 checksum. Review the draft before public publication.
+The installer remains unsigned. No auto-update service is provided.

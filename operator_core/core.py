@@ -21,6 +21,14 @@ def name_ok(name):
         raise OperatorError('Invalid filename. Use a simple ASCII filename, without paths.')
     return name
 
+WINDOWS_EXTRA_APPS = {
+    "character map": "charmap.exe",
+    "system information": "msinfo32.exe",
+    "task manager": "Taskmgr.exe",
+}
+ALLOWED_APPS = frozenset(("editor","calculator","paint","workspace", *WINDOWS_EXTRA_APPS))
+
+
 def validate(plan):
     if type(plan) is not list or not 1 <= len(plan) <= 20:
         raise OperatorError('Plan must contain 1–20 actions.')
@@ -38,7 +46,7 @@ def validate(plan):
             try: p = urlsplit(url)
             except ValueError as e: raise OperatorError('Invalid URL.') from e
             if p.scheme != 'https' or not p.hostname or p.username or p.password: raise OperatorError('Only HTTPS URLs without credentials are allowed.')
-        if a == 'open_app' and item['app'] not in ('editor','calculator','paint','workspace'): raise OperatorError('Only editor, calculator, paint and workspace are allowlisted.')
+        if a == 'open_app' and (type(item['app']) is not str or item['app'] not in ALLOWED_APPS): raise OperatorError('Application is not allowlisted.')
     return plan
 
 def parse_command(command):
@@ -57,6 +65,8 @@ def parse_command(command):
     if command.casefold() == 'open calculator': return [{'action':'open_app','app':'calculator'}]
     if command.casefold() == 'open paint': return [{'action':'open_app','app':'paint'}]
     if command.casefold() == 'open workspace': return [{'action':'open_app','app':'workspace'}]
+    if command.casefold().startswith('open ') and command.casefold()[5:] in WINDOWS_EXTRA_APPS:
+        return [{'action':'open_app','app':command.casefold()[5:]}]
     raise OperatorError('Unsupported command. Use note, check, list files, open https://, open editor, or a JSON plan.')
 
 PAINT_APP_ID = "Microsoft.Paint_8wekyb3d8bbwe!App"
@@ -67,6 +77,11 @@ def windows_launch_command(app, system, workspace):
     system = Path(system)
     if not system.is_absolute():
         raise OperatorError("Windows application launch: invalid SystemRoot.")
+    if app in WINDOWS_EXTRA_APPS:
+        target=system / "System32" / WINDOWS_EXTRA_APPS[app]
+        if not target.is_file():
+            raise OperatorError("Windows application launch: fixed executable missing.")
+        return [str(target)], "fixed_system_executable"
     if app == "paint":
         legacy = system / "System32" / "mspaint.exe"
         if legacy.is_file():
@@ -152,7 +167,7 @@ class Engine:
             commands={'win32':{'editor':['notepad.exe'],'calculator':['calc.exe']},'darwin':{'editor':['open','-a','TextEdit'],'calculator':['open','-a','Calculator']},'linux':{'editor':['xdg-open',str(self.files)],'calculator':['gnome-calculator']}}
             cmd=commands.get(sys.platform,{}).get(item['app'])
             method = "executable"
-            if sys.platform=='win32' and item['app'] in ('paint','workspace'):
+            if sys.platform=='win32' and item['app'] in ('paint','workspace',*WINDOWS_EXTRA_APPS):
                 system=Path(os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows")
                 cmd, method=windows_launch_command(item['app'],system,self.files)
             if not cmd: raise OperatorError('Unsupported desktop or app.')

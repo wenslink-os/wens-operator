@@ -12,6 +12,9 @@ open calculator
 open editor
 open paint
 open workspace
+open character map
+open system information
+open task manager
 calculate 8*9
 list files
 list apps
@@ -64,7 +67,7 @@ def _rule(text):
     return text
 
 
-def draft(text, port=None, model="local"):
+def draft(text, port=None, model="local", *, api_key=None):
     if not isinstance(text,str) or not text.strip() or len(text.encode("utf-8"))>8192:
         raise OperatorError("Use a request up to 8 KiB.")
     command=_rule(text.strip())
@@ -82,8 +85,13 @@ def draft(text, port=None, model="local"):
         raise OperatorError("Local model request paused: less than 512 MiB available system RAM.")
     body=json.dumps({"model":model,"temperature":0,"max_tokens":768,"messages":[
         {"role":"system","content":SYSTEM},{"role":"user","content":text}]}).encode("utf-8")
+    headers={"Content-Type":"application/json"}
+    if api_key is not None:
+        if not isinstance(api_key,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",api_key):
+            raise OperatorError("Invalid managed server credential.")
+        headers["Authorization"]="Bearer "+api_key
     req=urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",data=body,
-                               headers={"Content-Type":"application/json"},method="POST")
+                               headers=headers,method="POST")
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     try:
         with opener.open(req,timeout=30) as response:

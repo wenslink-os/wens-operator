@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+- Add explicitly owned authenticated loopback model server lifecycle and CPU/low-RAM/GPU-requested profiles.
+- Add fixed Windows Character Map, System Information and Task Manager launches.
+- Add dependency inspection and receipt-based read-only recovery previews.
+- Add planning-only benchmark and tag-triggered draft release build with checksum.
+- Windows managed server, actual GPU offload and public release require target validation.
+
 ## 0.9.1
 - Accept one validated bare local-model command when a JSON array is not returned.
 - Preserve strict action validation, explicit approval and rejection of unfinished responses.

@@ -1,7 +1,10 @@
 """Preview-only reasoning and explicit, receipt-bound task memory."""
 import re
+import os
+import sys
+from pathlib import Path
 
-from .core import OperatorError, canonical, digest, name_ok
+from .core import OperatorError, canonical, digest, name_ok, WINDOWS_EXTRA_APPS, windows_launch_command
 from .draft import draft
 from .operations import _path, _read, _write, _validated_recording
 from .workflow import compile_flow, recovery_hint
@@ -112,6 +115,14 @@ def _annotate(engine, proposal):
         for index, step in enumerate(proposal["plan"], 1):
             action = step["action"]
             effects.append({"step": index, "action": action, "effect": EFFECTS[action]})
+            if action=="open_app" and step["app"] in ("paint","workspace",*WINDOWS_EXTRA_APPS):
+                if sys.platform!="win32":
+                    warnings.append({"step":index,"code":"platform_unsupported","message":"This app launch requires Windows."})
+                else:
+                    try:
+                        windows_launch_command(step["app"],Path(os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"),engine.files)
+                    except OperatorError as exc:
+                        warnings.append({"step":index,"code":"app_dependency_missing","message":str(exc)})
             for field in (("source",) if action == "copy_file" else
                           ("name",) if action == "check_file" else ()):
                 name = step[field]
@@ -150,14 +161,14 @@ def _sequence(request):
             "route": "rules-sequence", "model_tokens": 0, "side_effects": False}
 
 
-def plan_request(engine, request, port=None, model="local"):
+def plan_request(engine, request, port=None, model="local", *, api_key=None):
     key = _key(request)
     try:
         proposal = draft(request)
     except OperatorError:
         proposal = _sequence(request) or _recall(engine, key)
         if proposal is None:
-            proposal = draft(request, port, model)
+            proposal = draft(request, port, model, api_key=api_key) if api_key is not None else draft(request, port, model)
     return _annotate(engine, proposal)
 
 
@@ -191,3 +202,17 @@ def diagnose(engine, run=None):
             "verified_steps": sum(r["status"] == "verified" for r in records),
             "dispatch_only_steps": sum(r["status"] == "dispatched" for r in records),
             "automatic_retry": False, "scope": "Persisted receipts only; not a fresh state check or proof of full workflow completion."}
+
+
+
+def recovery_preview(engine, run=None):
+    """Propose only a read-only follow-up; do not replay any failed action."""
+    result=diagnose(engine,run)
+    request=result.get("read_only_followup")
+    if request is None:
+        return result
+    proposal=plan_request(engine,request)
+    if any(step["action"] not in ("list_files","list_apps") for step in proposal["plan"]):
+        raise OperatorError("Recovery follow-up is not read-only.")
+    return {**proposal,"route":"receipt-recovery","prior_run":result["run"],
+            "guidance":result["guidance"],"automatic_retry":False}

@@ -1,0 +1,44 @@
+name: Build tagged Windows release
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate tag and test
+        shell: powershell
+        run: |
+          $version = python -m operator_core --version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag version mismatch" }
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { throw "Unit tests failed" }
+          python -m venv .venv
+          if ($LASTEXITCODE -ne 0) { throw "Environment creation failed" }
+      - name: Build and smoke-test Windows installer
+        shell: powershell
+        run: .\scripts\build-windows.ps1
+      - name: Create draft release with checksum
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = python -m operator_core --version
+          $setup = @(Get-ChildItem dist -Filter "WENS-Operator-Setup-v$version-*.exe")
+          if ($setup.Count -ne 1) { throw "Expected exactly one installer" }
+          $asset = "dist\WENS-Operator-Setup-v$version.exe"
+          Copy-Item $setup[0].FullName $asset
+          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  WENS-Operator-Setup-v$version.exe" | Set-Content "dist\SHA256SUMS.txt" -Encoding ASCII
+          gh release create $env:GITHUB_REF_NAME $asset "dist\SHA256SUMS.txt" --draft --verify-tag --title "WENS Operator v$version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "Draft release creation failed" }

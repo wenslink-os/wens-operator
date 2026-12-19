@@ -39,6 +39,8 @@ class Dashboard:
         self.reviewed = None
         self.pending_source = None
         self.last_recordable = None
+        from .local_server import ManagedServer
+        self.local_server = ManagedServer()
         self.model = tk.StringVar()
         self.device = tk.StringVar()
         self.speech = tk.StringVar(value="English")
@@ -106,12 +108,16 @@ class Dashboard:
                               padx=10,pady=6,relief="flat",direction="below")
         menu = tk.Menu(tools,tearoff=False)
         for title, command in (
+            ("Start managed Local AI", self.start_local_ai),
+            ("Stop managed Local AI", self.stop_local_ai),
+            ("Dependency check", self.dependency_check),
             ("Record last complete workflow", self.record_last),
             ("Load a recording", self.load_recording),
             ("Remember task alias", self.remember_task),
             ("List task memory", self.list_task_memory),
             ("Forget task alias", self.forget_task),
             ("Diagnose last run", self.diagnose_last),
+            ("Preview recovery follow-up", self.recover_last),
             ("Schedule reviewed workflow", self.schedule_reviewed),
             ("List schedules", self.schedule_list),
             ("Run one due job", self.schedule_due),
@@ -234,6 +240,10 @@ class Dashboard:
         if self.busy:
             self.cancel()
         else:
+            try:
+                self.local_server.stop()
+            except Exception as exc:
+                return messagebox.showerror("Local AI",str(exc))
             self.root.destroy()
 
     def poll(self):
@@ -294,6 +304,10 @@ class Dashboard:
         try:
             value=plan_request(self.engine,text)
         except OperatorError:
+            if self.local_server.active():
+                port,key=self.local_server.port,self.local_server.key
+                self.start(lambda:plan_request(self.engine,text,port,"local",api_key=key),"Generating managed local draft")
+                return
             port=simpledialog.askinteger("Optional local AI","Rules did not match. Enter the port of your trusted local model server, or cancel.",minvalue=1,maxvalue=65535)
             if port is None:
                 self.show("No draft generated. Use supported commands or a trusted local model.")
@@ -307,8 +321,32 @@ class Dashboard:
             self.preview()
             self.show_draft_details(value)
 
+    def start_local_ai(self):
+        if self.local_server.active():
+            return self.show("Managed server already running.")
+        exe=filedialog.askopenfilename(title="Select trusted llama-server executable")
+        if not exe:
+            return
+        model=filedialog.askopenfilename(title="Select trusted GGUF model",filetypes=[("GGUF","*.gguf")])
+        if not model:
+            return
+        mode=simpledialog.askstring("Resource profile","Enter low-ram, cpu or gpu (GPU requires compatible runtime).",initialvalue="low-ram")
+        if mode is None:
+            return
+        if messagebox.askyesno("Start local AI","Start the selected executable and model on an authenticated local port?"):
+            self.start(lambda:self.local_server.start(exe,model,mode,stop=self.stop),"Starting local AI")
+
+    def stop_local_ai(self):
+        self.start(self.local_server.stop,"Stopping managed local AI")
+
+    def dependency_check(self):
+        from .doctor import inspect_dependencies
+        self.start(lambda:inspect_dependencies(self.engine),"Checking dependencies")
+
     def show_draft_details(self,value):
         self.show("Draft route: "+value["route"]+" · Review before approval.",True)
+        if value.get("guidance"):
+            self.show(value["guidance"],True)
         for effect in value.get("effects",[]):
             self.show(f'Step {effect["step"]}: {effect["effect"]}',True)
         for warning in value.get("warnings",[]):
@@ -343,6 +381,10 @@ class Dashboard:
     def diagnose_last(self):
         from .reasoning import diagnose
         self.start(lambda:diagnose(self.engine),"Diagnosing receipts")
+
+    def recover_last(self):
+        from .reasoning import recovery_preview
+        self.start(lambda:recovery_preview(self.engine),"Preparing read-only recovery preview")
 
     def record_last(self):
         from .operations import record_flow
