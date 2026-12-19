@@ -19,16 +19,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: '3.12'
+          python-version: '3.14.11'
       - name: Validate tag and test
         shell: powershell
         run: |
           $version = python -m operator_core --version
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag version mismatch" }
-          python -m unittest discover -s tests -v
+          python -m unittest discover -s tests -q
           if ($LASTEXITCODE -ne 0) { throw "Unit tests failed" }
-          python -m venv .venv
-          if ($LASTEXITCODE -ne 0) { throw "Environment creation failed" }
       - name: Gate tagged source on unfiltered static security review
         shell: powershell
         run: |
@@ -47,13 +45,31 @@ jobs:
           name: tagged-static-review
           path: bandit-report.json
           if-no-files-found: warn
-      - name: Build and smoke-test Windows installer
+      - name: Create and test exact source installer bundle
+        id: prepare
         shell: powershell
-        run: .\scripts\build-windows.ps1
-      - name: Audit resolved build dependencies and generate SBOM
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $asset = "dist/WENS-Operator-Setup-$env:GITHUB_REF_NAME-Source.zip"
+          git archive --format=zip --prefix=WENS-Operator/ --output=$asset HEAD
+          if ($LASTEXITCODE -ne 0) { throw "Source archive failed" }
+          "asset=$asset" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          # Validate before extracting; execute only tagged, checked-out source.
+          python -c "import sys; sys.path.insert(0,'scripts'); from native_release_gate import inspect_source_zip; from pathlib import Path; inspect_source_zip(Path(sys.argv[1]))" $asset
+          if ($LASTEXITCODE -ne 0) { throw "Source-only validation failed" }
+          Expand-Archive -LiteralPath $asset -DestinationPath source-qa
+          & .\source-qa\WENS-Operator\scripts\install-source-windows.ps1 -PythonExe (Get-Command python).Source
+      - name: Audit resolved installation and external runtime
         shell: powershell
-        run: .\scripts\audit-dependencies.ps1 -OutputDirectory dist
-      - name: Preserve dependency audit evidence
+        run: |
+          $asset = "dist/WENS-Operator-Setup-$env:GITHUB_REF_NAME-Source.zip"
+          $external = Join-Path $PWD "dist"
+          $qa = Join-Path $PWD "source-qa\WENS-Operator"
+          & "$qa\.venv-secure\Scripts\python.exe" scripts/native_release_gate.py --archive $asset --output $external
+          $nativeExit = $LASTEXITCODE
+          & "$qa\scripts\audit-dependencies.ps1" -Environment .venv-secure -OutputDirectory $external
+          if ($nativeExit -ne 0) { throw "External native advisory gate failed." }
+      - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -61,25 +77,20 @@ jobs:
           path: |
             dist/python-build-sbom.json
             dist/build-dependencies.txt
-            dist/THIRD-PARTY-NOTICES.zip
+            dist/source-native-inventory.json
+            dist/external-native-sbom.json
+            dist/external-native-audit.json
           if-no-files-found: warn
-      - name: Prepare release files
-        id: prepare
+      - name: Create release checksums
         shell: powershell
         run: |
-          $version = python -m operator_core --version
-          $setup = @(Get-ChildItem dist -Filter "WENS-Operator-Setup-v$version-*.exe")
-          if ($setup.Count -ne 1) { throw "Expected exactly one installer" }
-          $asset = "dist/WENS-Operator-Setup-v$version.exe"
-          Copy-Item $setup[0].FullName $asset
-          $items = @($asset, "dist/python-build-sbom.json", "dist/build-dependencies.txt", "dist/THIRD-PARTY-NOTICES.zip")
+          $items = @("dist/WENS-Operator-Setup-$env:GITHUB_REF_NAME-Source.zip", "dist/python-build-sbom.json", "dist/build-dependencies.txt", "dist/source-native-inventory.json", "dist/external-native-sbom.json", "dist/external-native-audit.json")
           $lines = foreach ($item in $items) {
-            $hash = (Get-FileHash $item -Algorithm SHA256).Hash.ToLowerInvariant()
+            $hash = (Get-FileHash -LiteralPath $item -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $(Split-Path -Leaf $item)"
           }
           $lines | Set-Content "dist/SHA256SUMS.txt" -Encoding ASCII
-          "asset=$asset" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-      - name: Attest installer build provenance
+      - name: Attest source installer build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: ${{ steps.prepare.outputs.asset }}
@@ -92,7 +103,9 @@ jobs:
             dist/SHA256SUMS.txt
             dist/python-build-sbom.json
             dist/build-dependencies.txt
-            dist/THIRD-PARTY-NOTICES.zip
+            dist/source-native-inventory.json
+            dist/external-native-sbom.json
+            dist/external-native-audit.json
           if-no-files-found: error
   publish-draft:
     needs: build
@@ -105,7 +118,7 @@ jobs:
         with:
           name: release-candidate
           path: candidate
-      - name: Verify candidate and create draft release
+      - name: Verify candidate and create source-only draft release
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,15 +126,14 @@ jobs:
         run: |
           $version = $env:GITHUB_REF_NAME
           if ($version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid release tag" }
-          $asset = "candidate/WENS-Operator-Setup-$version.exe"
-          $items = @($asset,"candidate/python-build-sbom.json","candidate/build-dependencies.txt","candidate/THIRD-PARTY-NOTICES.zip")
+          $asset = "candidate/WENS-Operator-Setup-$version-Source.zip"
+          $items = @($asset,"candidate/python-build-sbom.json","candidate/build-dependencies.txt","candidate/source-native-inventory.json","candidate/external-native-sbom.json","candidate/external-native-audit.json")
           $lines = foreach ($item in $items) {
-            $hash = (Get-FileHash $item -Algorithm SHA256).Hash.ToLowerInvariant()
+            $hash = (Get-FileHash -LiteralPath $item -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $(Split-Path -Leaf $item)"
           }
-          $expected = @(Get-Content "candidate/SHA256SUMS.txt")
-          if (Compare-Object $expected @($lines)) { throw "Release candidate checksum mismatch" }
+          if (Compare-Object @(Get-Content "candidate/SHA256SUMS.txt") @($lines)) { throw "Release candidate checksum mismatch" }
           gh attestation verify $asset --repo $env:GH_REPO
           if ($LASTEXITCODE -ne 0) { throw "Provenance verification failed" }
-          gh release create $version $asset "candidate/SHA256SUMS.txt" "candidate/python-build-sbom.json" "candidate/build-dependencies.txt" "candidate/THIRD-PARTY-NOTICES.zip" --repo $env:GH_REPO --draft --verify-tag --title "WENS Operator $version" --generate-notes
+          gh release create $version @items "candidate/SHA256SUMS.txt" --repo $env:GH_REPO --draft --verify-tag --title "WENS Operator $version (source installer)" --generate-notes
           if ($LASTEXITCODE -ne 0) { throw "Draft release creation failed" }

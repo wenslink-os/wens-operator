@@ -1,8 +1,10 @@
-# WENS Operator v1.1.7
+# WENS Operator v1.1.8
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
 ## Quick start
+
+Public Windows installation: use the [source installer](docs/NATIVE_SECURITY_118.md), requiring independently installed standard Windows x64 Python 3.14.11 or later 3.14 patch. Frozen EXE distribution is on hold.
 
 Python 3.11+; the core uses only the standard library. No GPU, AI account, or paid API required for supported commands. From the repository root:
 
@@ -74,7 +76,7 @@ The workflow runner validates the persisted receipt chain and rechecks file hash
 .\.venv\Scripts\python.exe -m operator_core audit
 ```
 
-Runs are grouped from persistent local receipts. Reopening saved workflows or using Draft never authorizes execution. Optional desktop, browser, and voice features still require their respective dependencies. The Windows installer build is regenerated per release, and the local AI server is not bundled.
+Runs are grouped from persistent local receipts. Reopening saved workflows or using Draft never authorizes execution. Optional desktop, browser, and voice features still require their respective dependencies. The source-only Windows setup bundle is regenerated per release, and the local AI server is not bundled.
 
 ## Version 0.5 additions
 
@@ -83,17 +85,28 @@ Runs are grouped from persistent local receipts. Reopening saved workflows or us
 - Find related saved workflows ranks existing explicitly saved workflow names by overlapping words. Suggestions do not execute automatically.
 - Temporary form checks: `fill form https://example.org/ {"label":"Name","value":"Demo"}`. Use an authorized page with a static labeled text field. The exact final URL must match. Scripts are disabled and networking is blocked before filling. The browser verifies the value and closes the temporary session. No submit, login, payment or persistent browser session. Do not enter secrets. The example site above illustrates syntax, not an actual form endpoint.
 
-### Windows executable and installer
+### Windows source installer (public release path)
 
-From a Windows checkout with an existing virtual environment:
+Obtain standard Windows x64 CPython 3.14.11 or a later 3.14 security patch from
+[python.org](https://www.python.org/downloads/windows/). Verify the source ZIP
+checksum and GitHub provenance, extract into a fresh folder, and run:
 
 ```powershell
-.\scripts\build-windows.ps1
+.\scripts\install-source-windows.ps1
+.\scripts\start-source-windows.ps1
 ```
 
-This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup-v<version>-<build-id>.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
+The installer creates a separate local .venv-secure and downloads hash-pinned
+desktop wheels directly from PyPI. Tesseract, models and optional voice/browser
+dependencies remain external. User workspace and receipts remain under the home
+directory. The source installer does not bundle Microsoft or Python DLLs.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\1.1.4`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The frozen EXE remains internal QA only; do not redistribute it until rights,
+native security, independent review and signing are resolved. To build locally:
+
+```powershell
+.\scripts\build-windows.ps1 -InternalOnly
+```
 
 ## Calculator tasks (CLI)
 
@@ -412,3 +425,15 @@ matches. Missing references, unmatched binaries, embedded library obligations
 and Microsoft redistribution rights remain manual release-review items. See
 [the native notice review](docs/NATIVE_LICENSE_REVIEW_117.md). This does not
 establish legal clearance, native vulnerability coverage or Authenticode signing.
+
+## v1.1.8 source-only Windows delivery
+
+The tagged release builds a ZIP of source files, not a self-contained EXE. It
+contains no Microsoft DLL, Python DLL, wheel or bundled native library. The
+source installer requires a separately obtained Python runtime, validates the
+security baseline, downloads hash-pinned desktop wheels from PyPI, and verifies
+tests and the dashboard before marking the installation ready. The frozen EXE
+builder is restricted to internal QA with -InternalOnly. See
+[the native security record](docs/NATIVE_SECURITY_118.md). The external runtime
+SBOM and NVD query gate are partial and are not a full native vulnerability
+assessment, legal clearance, independent audit or Authenticode signature.

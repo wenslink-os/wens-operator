@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.8
+- Replace public frozen release candidate with source-only Windows setup ZIP; exclude all bundled native binaries.
+- Pin Windows x64 CPython 3.14 wheel hashes, enforce runtime security baseline and validate source setup.
+- Add external native SBOM, NVD CPE audit and fail-closed tagged source release gate; maintain draft status.
+- Restrict frozen EXE builder to internal QA while redistribution and native security reviews remain open.
+
 ## 1.1.7
 - Collect text notices only; preserve original bytes and component source paths.
 - Map app and installer native files to local source hashes, PE metadata and version-bound upstream references; retain unresolved rights and component review flags.

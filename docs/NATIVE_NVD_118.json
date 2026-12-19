@@ -1,0 +1,38 @@
+{
+  "scope": "CPE-based NVD queries for externally installed CPython, OpenSSL and Expat only; no results is not proof of security",
+  "queried_utc": "2026-12-19T12:48:02.778085+00:00",
+  "results": [
+    {
+      "cpe": "cpe:2.3:a:python:python:3.14.11:*:*:*:*:*:*:*",
+      "query": "https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName=cpe%3A2.3%3Aa%3Apython%3Apython%3A3.14.11%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A&isVulnerable=&resultsPerPage=2000",
+      "cve_ids": [],
+      "result": "no_indexed_matches",
+      "component": "python"
+    },
+    {
+      "cpe": "cpe:2.3:a:openssl:openssl:3.5.10:*:*:*:*:*:*:*",
+      "query": "https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName=cpe%3A2.3%3Aa%3Aopenssl%3Aopenssl%3A3.5.10%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A&isVulnerable=&resultsPerPage=2000",
+      "cve_ids": [],
+      "result": "no_indexed_matches",
+      "component": "openssl"
+    },
+    {
+      "cpe": "cpe:2.3:a:libexpat_project:libexpat:2.11.0:*:*:*:*:*:*:*",
+      "query": "https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName=cpe%3A2.3%3Aa%3Alibexpat_project%3Alibexpat%3A2.11.0%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A&isVulnerable=&resultsPerPage=2000",
+      "cve_ids": [],
+      "result": "no_indexed_matches",
+      "component": "expat"
+    }
+  ],
+  "unresolved_external_components": [
+    "zlib-ng",
+    "Tcl/Tk",
+    "bzip2",
+    "libffi",
+    "XZ/liblzma",
+    "libmpdec",
+    "Pillow embedded libraries",
+    "Microsoft runtime"
+  ],
+  "gate_passed": true
+}

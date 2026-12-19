@@ -1,16 +1,17 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][string]$OutputDirectory
+    [Parameter(Mandatory=$true)][string]$OutputDirectory,
+    [ValidateSet(".venv", ".venv-secure")][string]$Environment = ".venv"
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$site = Join-Path $root ".venv\Lib\site-packages"
+$site = Join-Path $root "$Environment\Lib\site-packages"
 if (-not (Test-Path -LiteralPath $site -PathType Container)) { throw "Build environment missing." }
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $tools = Join-Path ([System.IO.Path]::GetTempPath()) ("wens-audit-" + [guid]::NewGuid().ToString("N"))
 try {
-    $buildPython = Join-Path $root ".venv\Scripts\python.exe"
+    $buildPython = Join-Path $root "$Environment\Scripts\python.exe"
     & $buildPython -m venv $tools
     if ($LASTEXITCODE -ne 0) { throw "Audit environment failed." }
     $audit = Join-Path $tools "Scripts\python.exe"

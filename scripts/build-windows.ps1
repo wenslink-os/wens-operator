@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param()
+param([switch]$InternalOnly)
+if (-not $InternalOnly) { throw "Frozen EXE builds are internal QA only. Use scripts/install-source-windows.ps1 for the source delivery." }
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root

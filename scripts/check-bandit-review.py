@@ -13,7 +13,7 @@ def key(item):
 def main():
     if len(sys.argv) != 2:
         raise ValueError("Expected Bandit JSON report path")
-    baseline = json.loads((ROOT / "docs/BANDIT_REVIEW_117.json").read_text(encoding="utf-8"))
+    baseline = json.loads((ROOT / "docs/BANDIT_REVIEW_118.json").read_text(encoding="utf-8"))
     report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
     if report["errors"] or not report["metrics"] or report["metrics"]["_totals"]["loc"] <= 0:
         raise ValueError("Static scan failed or produced no code metrics")

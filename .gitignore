@@ -9,3 +9,5 @@ dist/
 packaging/payload.zip
 
 /build-error.log
+
+.venv-secure/
