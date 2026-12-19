@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+- Accept one validated bare local-model command when a JSON array is not returned.
+- Preserve strict action validation, explicit approval and rejection of unfinished responses.
+
 ## 0.9.0
 - Add exact receipt-bound task memory, explicit remember/forget and preview-only recall.
 - Add deterministic sequences, effect labels and file dependency preflight warnings.

@@ -32,7 +32,11 @@ fill form https://example.org/ {"label":"Name","value":"Demo"}
 fill fields https://example.org/ {"Name":"Demo","City":"Demo City"}
 No shell, scripts, arbitrary apps, deletion, login, submission, or sensitive fields.
 Use filenames without paths. If impossible return []. Do not invent URLs or content.
-Every proposed action will be reviewed by the user."""
+Every proposed action will be reviewed by the user.
+Output format examples (including brackets and quotes):
+["list files"]
+["open calculator", "calculate 8*9"]
+Return only the JSON array, without prose or Markdown."""
 
 
 def _rule(text):
@@ -87,16 +91,37 @@ def draft(text, port=None, model="local"):
         if len(raw)>262144:
             raise OperatorError("Local model reply is too large.")
         answer=json.loads(raw)
-        lines=json.loads(answer["choices"][0]["message"]["content"])
+        choice=answer["choices"][0]
+        if type(choice) is not dict:
+            raise OperatorError("Local model response contains an invalid choice.")
+        if choice.get("finish_reason") not in (None,"stop"):
+            raise OperatorError("Local model response did not finish normally.")
+        content=choice["message"]["content"]
+        if type(content) is not str:
+            raise OperatorError("Local model response must contain text.")
+        response_format="json-array"
+        try:
+            lines=json.loads(content)
+        except json.JSONDecodeError:
+            # Some small models emit a bare command despite the JSON instruction.
+            # Never repair malformed JSON, strip prose, or split unstructured text.
+            if (not content or not content.isprintable() or
+                    content.lstrip().startswith(("[","{",'"',"'","`"))):
+                raise OperatorError("Local model output must be a JSON array or one supported command.")
+            lines=[content.strip()]
+            response_format="single-command"
         if (type(lines) is not list or not 1<=len(lines)<=20 or
-                any(type(line) is not str or not line.strip() or "\n" in line or "\r" in line or
+                any(type(line) is not str or not line.strip() or not line.isprintable() or
                     line.lstrip().startswith("[") for line in lines)):
             raise OperatorError("Model must return a bounded array of command lines.")
         command="\n".join(lines)
         plan=compile_flow(command)
+        if response_format=="single-command" and len(plan)!=1:
+            raise OperatorError("Plain model output must compile to exactly one action.")
         usage=answer.get("usage") or {}
         count=usage.get("total_tokens") if isinstance(usage,dict) else None
         return {"status":"preview","draft":command,"plan":plan,"route":"local-model",
-                "model_tokens":count if type(count) is int and count>=0 else None,"side_effects":False}
+                "model_tokens":count if type(count) is int and count>=0 else None,
+                "response_format":response_format,"side_effects":False}
     except (OSError,ValueError,TypeError,KeyError,IndexError) as exc:
         raise OperatorError("Local model unavailable or invalid response.") from exc
