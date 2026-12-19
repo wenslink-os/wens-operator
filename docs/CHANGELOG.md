@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.11
+- Recognize full-sentence English app and read-only inventory requests, including polite forms and punctuation, without contacting a model.
+- Share the bounded grammar across Workflow, Draft and CLI; do not add app targets or rewrite user payloads.
+- Add frozen benchmark regressions and separate developer-authored holdout cases.
+
 ## 1.1.10
 - Limit the optional isolated browser to one exact approved HTTPS document GET. Never follow redirects, load subresources, or retry denied requests.
 - Add unit regressions and a local HTTPS Chromium network smoke gate.

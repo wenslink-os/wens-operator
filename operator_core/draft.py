@@ -6,6 +6,7 @@ from .core import OperatorError
 from .planner import NoRedirect
 from .workflow import compile_flow
 from .locales import draft_alias
+from .english import english_alias
 
 SYSTEM = """Return only a JSON array of 1 to 20 single-line commands. Supported commands:
 open calculator
@@ -44,17 +45,12 @@ Return only the JSON array, without prose or Markdown."""
 
 def _rule(text):
     # Natural-language aliases are deliberately bounded and never discard extra clauses.
-    aliases = {
-        "show my files":"list files", "show workspace files":"list files",
-        "show running applications":"list apps", "which apps are open":"list apps",
-        "open notepad":"open editor", "launch calculator":"open calculator",
-    }
-    exact=aliases.get(text.casefold().rstrip("?"))
+    canonical = english_alias(text)
+    if canonical is not None:
+        return canonical
     translated=draft_alias(text.casefold().rstrip("?"))
     if translated!=text.casefold().rstrip("?"):
         return translated
-    if exact:
-        return exact
     m=re.fullmatch(r"(?:please )?open (?:the )?calculator and calculate (.+)",text,re.I)
     if m:
         return "open calculator\ncalculate "+m[1]

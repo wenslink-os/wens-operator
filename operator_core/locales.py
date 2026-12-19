@@ -10,7 +10,8 @@ def command_alias(text):
     if text and 0x0980<=ord(text[0])<=0x09FF:
         from .locale_as import command_alias as local
         return local(text)
-    return text
+    from .english import english_alias
+    return english_alias(text) or text
 
 
 def arithmetic_alias(text):

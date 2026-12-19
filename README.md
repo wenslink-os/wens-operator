@@ -1,4 +1,4 @@
-# WENS Operator v1.1.10
+# WENS Operator v1.1.11
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -454,3 +454,23 @@ The v1.1.8 source-only release and external runtime gates remain unchanged.
 ## v1.1.10 browser approval hardening
 
 The optional isolated browser disables redirect following before sending a document response to Chromium, refuses all subsequent requests, and uses context-wide interception. The ordinary default browser is unchanged. The new guard requires real Chromium and Windows CI validation before release. See [Security review](docs/SECURITY_AUDIT_1110.md).
+
+## v1.1.11 bounded English command recognition
+
+The workflow editor, Draft, and CLI accept additional full-sentence English aliases
+for the existing approved apps and read-only workspace/application inventories.
+Examples:
+
+```text
+Could you please open Notepad?
+Open the calculator app, please.
+Kindly launch Microsoft Paint.
+Please show me all the files in my workspace.
+List the installed applications.
+```
+
+The aliases do not add executable targets, modify note/form/URL payloads, or
+discard negation, conditions, or trailing clauses. Mixed commands still require
+the existing explicit multiline/sequence grammar and review. Draft is preview
+only. No AI model is contacted for recognized deterministic commands.
+See [recognition review](docs/ENGLISH_RECOGNITION_1111.md).
