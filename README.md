@@ -1,4 +1,4 @@
-# WENS Operator v1.1.8
+# WENS Operator v1.1.9
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -437,3 +437,16 @@ builder is restricted to internal QA with -InternalOnly. See
 [the native security record](docs/NATIVE_SECURITY_118.md). The external runtime
 SBOM and NVD query gate are partial and are not a full native vulnerability
 assessment, legal clearance, independent audit or Authenticode signature.
+
+## v1.1.9 shared Tesseract discovery
+
+The source dashboard and desktop CLI use the same read-only local executable
+resolver. On Windows it checks standard Program Files Tesseract-OCR
+installations first, then absolute PATH directories for tesseract.exe. It
+ignores current/relative PATH directories and scripts; explicit absolute
+--tesseract overrides are never silently replaced. No persistent PATH
+change, download, registry command or executable launch is performed during
+dependency discovery. The doctor command reports tesseract_available and
+tesseract_discovery (standard_install or path). A discovered binary is not
+proof of its provenance or that the installed OCR language data works.
+The v1.1.8 source-only release and external runtime gates remain unchanged.

@@ -7,7 +7,6 @@ import hashlib
 import io
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -16,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .core import OperatorError
+from .ocr_runtime import resolve_tesseract
 from .windows_input import WindowsInput
 from .native import NativeState, is_calculator, query_calculator, notepad_editor_focus
 
@@ -143,12 +143,7 @@ def ocr_png(png: bytes, executable: str, language: str = "eng") -> tuple[Word, .
         raise OperatorError("Invalid OCR language code.")
     if len(png) > 32*1024*1024:
         raise OperatorError("Capture exceeds 32 MiB.")
-    binary = shutil.which(executable)
-    if not binary:
-        raise OperatorError("Tesseract not found. Install it locally or provide --tesseract.")
-    binary = str(Path(binary).resolve())
-    if sys.platform == "win32" and Path(binary).suffix.casefold() != ".exe":
-        raise OperatorError("Select a trusted Tesseract .exe, not a shell script.")
+    binary = str(resolve_tesseract(executable).executable)
     try:
         result = subprocess.run([binary, "stdin", "stdout", "-l", language, "tsv"],
                                 input=png, capture_output=True, timeout=20, check=True, shell=False,

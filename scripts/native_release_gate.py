@@ -124,7 +124,7 @@ def nvd_query(vendor, product, version, opener=urllib.request.urlopen):
     cpe = f"cpe:2.3:a:{vendor}:{product}:{version}:*:*:*:*:*:*:*"
     params = {"cpeName": cpe, "isVulnerable": "", "resultsPerPage": 2000}
     url = NVD + "?" + urllib.parse.urlencode(params)
-    request = urllib.request.Request(url, headers={"User-Agent": "WENS-Operator-Native-Audit/1.1.8"})
+    request = urllib.request.Request(url, headers={"User-Agent": "WENS-Operator-Native-Audit/1.1.9"})
     with opener(request, timeout=30) as response:
         data = json.load(response)
     rows = data["vulnerabilities"]

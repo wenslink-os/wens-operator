@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.9
+- Resolve standard local Windows Tesseract installation without editing PATH; use the shared resolver in Dashboard and CLI.
+- Prefer the standard installation over PATH, ignore implicit current directory and shell scripts, and reject missing explicit overrides without fallback.
+- Report read-only Tesseract discovery in doctor; keep source-only Windows delivery and native security gates.
+
 ## 1.1.8
 - Replace public frozen release candidate with source-only Windows setup ZIP; exclude all bundled native binaries.
 - Pin Windows x64 CPython 3.14 wheel hashes, enforce runtime security baseline and validate source setup.
