@@ -14,6 +14,8 @@ try {
     & $buildPython -m venv $tools
     if ($LASTEXITCODE -ne 0) { throw "Audit environment failed." }
     $audit = Join-Path $tools "Scripts\python.exe"
+    & $audit (Join-Path $root "scripts\bootstrap-pip.py")
+    if ($LASTEXITCODE -ne 0) { throw "Audit pip bootstrap failed." }
     & $audit -m pip install "pip-audit==2.10.1"
     if ($LASTEXITCODE -ne 0) { throw "Audit tool installation failed." }
     & $buildPython -m pip freeze --all | Set-Content (Join-Path $output "build-dependencies.txt") -Encoding UTF8

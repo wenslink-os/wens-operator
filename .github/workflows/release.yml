@@ -32,6 +32,8 @@ jobs:
       - name: Gate tagged source on unfiltered static security review
         shell: powershell
         run: |
+          python scripts/bootstrap-pip.py
+          if ($LASTEXITCODE -ne 0) { throw "Scanner pip bootstrap failed" }
           python -m pip install bandit==1.9.4
           if ($LASTEXITCODE -ne 0) { throw "Scanner installation failed" }
           python -m bandit -r operator_core packaging --ignore-nosec --exit-zero -f json -o bandit-report.json

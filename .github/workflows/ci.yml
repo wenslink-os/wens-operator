@@ -68,6 +68,19 @@ jobs:
       - run: python -m venv .venv
       - shell: powershell
         run: .\scripts\build-windows.ps1
+      - name: Audit resolved Windows build dependencies before tagging
+        shell: powershell
+        run: .\scripts\audit-dependencies.ps1 -OutputDirectory dist
+      - name: Preserve build dependency audit evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-windows-dependency-audit
+          path: |
+            dist/python-build-sbom.json
+            dist/build-dependencies.txt
+            dist/THIRD-PARTY-NOTICES.zip
+          if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: WENS-Operator-Windows-Setup

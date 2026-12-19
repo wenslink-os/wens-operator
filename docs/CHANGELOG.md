@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.6
+- Pin build and scanner pip bootstrap to a verified wheel digest; fail if the installed version differs.
+- Audit resolved Windows build dependencies in normal CI before uploading its installer artifact, in addition to the tagged-release audit.
+- Preserve complete dependency audit and SBOM evidence on failure; no vulnerability ignore rules or release bypass.
+
 ## 1.1.5
 - Read foreground thread keyboard focus directly, and separate menu, capture, active window and missing focus errors.
 - Add a positive, read-only modern Notepad editor UI Automation fallback bound to process, ancestry and runtime ID.

@@ -30,6 +30,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Virtual environment creation failed." }
     }
     $venv = Join-Path $root ".venv\Scripts\python.exe"
+    if ($Desktop -or $Voice) {
+        & $venv scripts/bootstrap-pip.py
+        if ($LASTEXITCODE -ne 0) { throw "Dependency installer bootstrap failed." }
+    }
     if ($Desktop) {
         & $venv -m pip install -r requirements-desktop.txt
         if ($LASTEXITCODE -ne 0) { throw "Desktop dependency installation failed." }

@@ -18,6 +18,8 @@ try {
     $setup = Join-Path $root "dist\$setupName.exe"
     & $python -c "import importlib.metadata as m; import sys; names={d.metadata['Name'].lower() for d in m.distributions()}; sys.exit(bool(names & {'pyautogui','mouseinfo'}))"
     if ($LASTEXITCODE -ne 0) { throw "Use a clean build venv without legacy PyAutoGUI/MouseInfo packages." }
+    & $python scripts/bootstrap-pip.py
+    if ($LASTEXITCODE -ne 0) { throw "Build pip bootstrap failed." }
     & $python -m pip install -r requirements-desktop.txt "pyinstaller>=6.11,<7"
     if ($LASTEXITCODE -ne 0) { throw "Build dependencies failed." }
     & $python -m PyInstaller --noconfirm --clean --windowed --onedir --version-file $versionFile --name WENS-Operator --paths $root --add-data "LICENSE;." --add-data "README.md;." --collect-submodules pywinauto --collect-submodules comtypes --exclude-module pyautogui --exclude-module mouseinfo --hidden-import PIL.ImageGrab packaging/launcher.py
