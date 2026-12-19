@@ -1,3 +1,5 @@
+v1.1.5 local verification: 213 tests passed on Linux, including 14 new focus regression tests. Live Windows Notepad and COM/UI Automation validation pending.
+
 v1.1.4 local verification: 199 tests passed on Linux, including seven new caret rebaseline regressions.
 Bandit unfiltered review gate passed; Windows native input and installer require retest.
 

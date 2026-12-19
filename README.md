@@ -1,4 +1,4 @@
-# WENS Operator v1.1.4
+# WENS Operator v1.1.5
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -389,3 +389,8 @@ For approved Windows typing the backend records a focus identity and an OCR-chec
 ## v1.1.4 Notepad caret stability
 
 The Windows diagnostic showed a persistent 1-by-22 pixel vertical difference followed by 22 consecutive matching frames. For Notepad typing only, one stable alternate screenshot with a narrow vertical pixel difference can be independently OCR-checked; words and boxes must be identical to the original. The keyboard focus and window identity must stay unchanged and two new full-frame exact matches are required before input. No pixels are masked. See [the diagnostic regression](docs/NATIVE_TYPING_114.md).
+
+
+## v1.1.5 foreground keyboard focus
+
+The native focus guard reads the actual foreground input queue with GetGUIThreadInfo(0). If native focus is missing or only points to the Notepad root, a read-only UI Automation check may accept the focused, enabled, visible RichEditD2DPT Document inside the exact Notepad window. It binds the editor runtime ID and native focus state; a different identity, menu, capture, or foreign process still cancels input. The v1.1.4 screenshot and OCR gate remains intact. See [focus regression and live QA instructions](docs/NATIVE_TYPING_115.md).

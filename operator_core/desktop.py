@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .core import OperatorError
 from .windows_input import WindowsInput
-from .native import NativeState, is_calculator, query_calculator
+from .native import NativeState, is_calculator, query_calculator, notepad_editor_focus
 
 def sha(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
@@ -64,7 +64,7 @@ class Frame:
     digest: str
     words: tuple[Word, ...]
     native: NativeState = NativeState()
-    focus: tuple[int, int, int] | None = None
+    focus: tuple[int, ...] | None = None
     typing_png: bytes | None = field(default=None, repr=False, compare=False)
 
 
@@ -413,28 +413,57 @@ class WindowsBackend:
         return target
 
 
-    def keyboard_focus(self, window: Window) -> tuple[int, int, int]:
-        """Bind input to the current focus HWND and process, not just the title."""
+    def _foreground_focus_state(self, window: Window):
+        """Read the actual foreground input queue, not the root HWND's thread."""
+        if int(self.user.GetForegroundWindow() or 0) != window.handle:
+            raise OperatorError("Keyboard foreground window changed.")
         pid = self.wt.DWORD()
         thread = self.user.GetWindowThreadProcessId(window.handle, ctypes.byref(pid))
         info = self.gui_info()
         info.cbSize = ctypes.sizeof(info)
-        if not thread or pid.value != window.pid or not self.user.GetGUIThreadInfo(thread, ctypes.byref(info)):
-            raise OperatorError("Keyboard focus could not be verified.")
-        if (int(info.hwndActive or 0) != window.handle or not info.hwndFocus
-                or info.flags & 0x1e or info.hwndMenuOwner or info.hwndMoveSize or info.hwndCapture):
-            raise OperatorError("Keyboard focus is unavailable or a menu is active.")
-        focus = int(info.hwndFocus)
-        if focus != window.handle and not self.user.IsChild(window.handle, focus):
-            raise OperatorError("Keyboard focus is outside the target window.")
-        focus_pid = self.wt.DWORD()
-        focus_thread = self.user.GetWindowThreadProcessId(focus, ctypes.byref(focus_pid))
-        allowed = {window.pid}
-        if window.hosted_pid:
-            allowed.add(window.hosted_pid)
-        if not focus_thread or focus_pid.value not in allowed:
-            raise OperatorError("Keyboard focus process changed.")
-        return focus, int(focus_thread), int(focus_pid.value)
+        if not thread or pid.value != window.pid or not self.user.GetGUIThreadInfo(0, ctypes.byref(info)):
+            raise OperatorError("Foreground keyboard thread could not be verified.")
+        if info.flags & 0x1e or info.hwndMenuOwner or info.hwndMoveSize:
+            raise OperatorError("Keyboard input blocked: menu or move/resize is active.")
+        if info.hwndCapture:
+            raise OperatorError("Keyboard input blocked: mouse capture is active. Release the mouse button.")
+        active, focus = int(info.hwndActive or 0), int(info.hwndFocus or 0)
+        if active and active != window.handle:
+            raise OperatorError("Keyboard active window is not the target.")
+        identity = None
+        if focus:
+            if focus != window.handle and not self.user.IsChild(window.handle, focus):
+                raise OperatorError("Keyboard focus is outside the target window.")
+            focus_pid = self.wt.DWORD()
+            focus_thread = self.user.GetWindowThreadProcessId(focus, ctypes.byref(focus_pid))
+            allowed = {window.pid}
+            if window.hosted_pid:
+                allowed.add(window.hosted_pid)
+            if not focus_thread or focus_pid.value not in allowed:
+                raise OperatorError("Keyboard focus process changed.")
+            identity = (focus, int(focus_thread), int(focus_pid.value))
+        if int(self.user.GetForegroundWindow() or 0) != window.handle:
+            raise OperatorError("Keyboard foreground window changed.")
+        return active, identity
+
+    def keyboard_focus(self, window: Window) -> tuple[int, ...]:
+        """Bind to native focused HWND, or a positively identified Notepad editor."""
+        active, identity = self._foreground_focus_state(window)
+        if active == window.handle and identity and (
+                window.executable != "notepad.exe" or identity[0] != window.handle):
+            return identity
+        if window.executable != "notepad.exe":
+            raise OperatorError("Keyboard focus is unavailable.")
+        # No fallback for a conflicting HWND, foreign process, active menu,
+        # capture, or API failure: those are rejected by the native check above.
+        editor = notepad_editor_focus(window)
+        if editor is None:
+            raise OperatorError("Notepad text editor focus could not be verified. Click inside the document body.")
+        if self._foreground_focus_state(window) != (active, identity):
+            raise OperatorError("Keyboard focus changed during editor verification.")
+        # Zero cannot be a legitimate HWND, so native and UIA identities
+        # cannot compare equal. A changed runtime ID always cancels typing.
+        return (0, window.pid, active, *(identity or (0, 0, 0)), *editor)
 
     def capture_png(self, window: Window) -> bytes:
         image = self.grab(bbox=window.bounds)
@@ -604,7 +633,8 @@ class DesktopOperator:
                     "executable": first.window.executable, "hosted_package": first.window.hosted_package}
         if stability_samples is not None:
             evidence.update(stability_samples=stability_samples, keyboard_focus_guard="matched",
-                            stability_refreshed=stability_refreshed, baseline_sha256=baseline_digest)
+                            stability_refreshed=stability_refreshed, baseline_sha256=baseline_digest,
+                            keyboard_focus_method="uia-editor" if first.focus and first.focus[0] == 0 else "win32")
         try:
             if action == "click":
                 left, top, right, bottom = box

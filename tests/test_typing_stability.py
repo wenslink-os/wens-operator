@@ -2,7 +2,7 @@ import hashlib
 import ctypes as c
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from operator_core.core import OperatorError
 from operator_core.desktop import DesktopOperator, Frame, Window, WindowsBackend, Word
@@ -88,18 +88,21 @@ class FocusInfo(c.Structure):
 
 
 class KeyboardFocusTests(unittest.TestCase):
-    def setup_focus(self, flags=0, focus_pid=10, child=True):
+    def setup_focus(self, flags=0, focus_pid=10, child=True, active=1, focus=11, capture=0):
         backend = WindowsBackend.__new__(WindowsBackend)
         backend.wt = SimpleNamespace(DWORD=c.c_uint32)
         backend.gui_info = FocusInfo
         backend.user = Mock()
+        backend.user.GetForegroundWindow.return_value = 1
         def process(hwnd, ptr):
             c.cast(ptr, c.POINTER(c.c_uint32)).contents.value = 10 if hwnd == 1 else focus_pid
             return 12
         def gui_info(thread, ptr):
             info = c.cast(ptr, c.POINTER(FocusInfo)).contents
             self.assertEqual(info.cbSize, c.sizeof(FocusInfo))
-            info.flags, info.hwndActive, info.hwndFocus = flags, 1, 11
+            self.assertEqual(thread, 0)
+            info.flags, info.hwndActive, info.hwndFocus = flags, active, focus
+            info.hwndCapture = capture
             return 1
         backend.user.GetWindowThreadProcessId.side_effect = process
         backend.user.GetGUIThreadInfo.side_effect = gui_info
@@ -114,3 +117,58 @@ class KeyboardFocusTests(unittest.TestCase):
                         self.setup_focus(child=False)):
             with self.assertRaises(OperatorError):
                 backend.keyboard_focus(WINDOW)
+
+    def test_missing_hwnd_uses_only_positive_editor_identity(self):
+        for active, focus in ((1, 0), (0, 0), (1, 1)):
+            backend = self.setup_focus(active=active, focus=focus)
+            with patch("operator_core.desktop.notepad_editor_focus", return_value=(42, 12)):
+                native = (1, 12, 10) if focus == 1 else (0, 0, 0)
+                self.assertEqual(backend.keyboard_focus(WINDOW), (0, 10, active, *native, 42, 12))
+            with patch("operator_core.desktop.notepad_editor_focus", return_value=None):
+                with self.assertRaisesRegex(OperatorError, "editor focus"):
+                    backend.keyboard_focus(WINDOW)
+
+    def test_no_uia_fallback_for_unsafe_native_states(self):
+        for backend in (self.setup_focus(flags=4, focus=0),
+                        self.setup_focus(capture=88, focus=0),
+                        self.setup_focus(active=99, focus=0),
+                        self.setup_focus(focus_pid=99), self.setup_focus(child=False)):
+            with patch("operator_core.desktop.notepad_editor_focus") as editor:
+                with self.assertRaises(OperatorError):
+                    backend.keyboard_focus(WINDOW)
+                editor.assert_not_called()
+
+    def test_no_uia_fallback_for_calculator(self):
+        backend = self.setup_focus(focus=0)
+        from dataclasses import replace
+        with patch("operator_core.desktop.notepad_editor_focus") as editor:
+            with self.assertRaises(OperatorError):
+                backend.keyboard_focus(replace(WINDOW, executable="calc.exe"))
+            editor.assert_not_called()
+
+    def test_foreground_changes_while_uia_is_read(self):
+        backend = self.setup_focus(focus=0)
+        def change(window):
+            backend.user.GetForegroundWindow.return_value = 99
+            return (42, 12)
+        with patch("operator_core.desktop.notepad_editor_focus", side_effect=change):
+            with self.assertRaisesRegex(OperatorError, "foreground"):
+                backend.keyboard_focus(WINDOW)
+
+    def test_failed_native_api_does_not_fallback(self):
+        backend = self.setup_focus(focus=0)
+        backend.user.GetGUIThreadInfo.side_effect = None
+        backend.user.GetGUIThreadInfo.return_value = 0
+        with patch("operator_core.desktop.notepad_editor_focus") as editor:
+            with self.assertRaisesRegex(OperatorError, "thread"):
+                backend.keyboard_focus(WINDOW)
+            editor.assert_not_called()
+
+    def test_uia_runtime_id_change_stops_before_second_character(self):
+        backend = self.setup_focus(focus=0)
+        backend.current = Mock(return_value=WINDOW)
+        backend.pointer = Mock()
+        with patch("operator_core.desktop.notepad_editor_focus", side_effect=[(42,), (42,), (43,)]):
+            with self.assertRaisesRegex(OperatorError, "partial input possible"):
+                backend.type_text(WINDOW, "ab", expected_focus=(0, 10, 1, 0, 0, 0, 42))
+        backend.pointer.write.assert_called_once_with("a", interval=0.02)

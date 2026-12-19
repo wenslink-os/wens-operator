@@ -78,3 +78,56 @@ def query_calculator(window, desktop_factory: Callable | None = None) -> NativeS
         return NativeState("uia_unavailable")
     value, box = displays[0] if len(displays)==1 else (None, None)
     return NativeState("observed", tuple(buttons), value, box)
+
+
+def notepad_editor_focus(window, automation=None) -> tuple[int, ...] | None:
+    """Read-only positive proof for modern Notepad's RichEdit document.
+
+    Do not search for any editable control or set focus. A focused search box,
+    toolbar, dialog, foreign window or unrecognized provider is not a match.
+    """
+    if window.executable != "notepad.exe":
+        return None
+    try:
+        if automation is None:
+            from pywinauto.windows.uia_defines import IUIA
+            automation = IUIA().iuia
+        root = automation.ElementFromHandle(window.handle)
+        element = automation.GetFocusedElement()
+        if not root or not element or root.CurrentProcessId != window.pid:
+            return None
+        if (element.CurrentProcessId != window.pid
+                or element.CurrentControlType != 50030  # UIA_DocumentControlTypeId
+                or element.CurrentClassName.casefold() != "richeditd2dpt"
+                or not element.CurrentHasKeyboardFocus or not element.CurrentIsKeyboardFocusable
+                or not element.CurrentIsEnabled or element.CurrentIsOffscreen or element.CurrentIsPassword):
+            return None
+        rect = element.CurrentBoundingRectangle
+        l, t, r, b = window.bounds
+        if not (l <= rect.left < rect.right <= r and t <= rect.top < rect.bottom <= b):
+            return None
+        runtime = tuple(int(part) for part in element.GetRuntimeId())
+        if not 1 <= len(runtime) <= 32:
+            return None
+        walker = automation.RawViewWalker
+        parent = element
+        # Establish ancestry to the exact HWND's UIA root, not just the PID.
+        for _ in range(32):
+            parent = walker.GetParentElement(parent)
+            if not parent or parent.CurrentProcessId != window.pid:
+                return None
+            if automation.CompareElements(parent, root):
+                # Re-read global focus after traversal, without touching content.
+                current = automation.GetFocusedElement()
+                if (current and automation.CompareElements(current, element)
+                        and current.CurrentHasKeyboardFocus
+                        and tuple(int(part) for part in current.GetRuntimeId()) == runtime):
+                    return runtime
+                return None
+            # UIA_Window, Menu, MenuBar, ToolBar, and ComboBox
+            # ancestors indicate an unrelated dialog or chrome control.
+            if parent.CurrentControlType in {50032, 50009, 50010, 50021, 50003}:
+                return None
+    except Exception:
+        return None
+    return None

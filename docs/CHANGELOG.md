@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.5
+- Read foreground thread keyboard focus directly, and separate menu, capture, active window and missing focus errors.
+- Add a positive, read-only modern Notepad editor UI Automation fallback bound to process, ancestry and runtime ID.
+- Preserve exact screenshot/OCR confirmation, per-character identity checks, and no post-dispatch retry.
+
 ## 1.1.4
 - Address the reported stable second Notepad frame by allowing one narrowly scoped caret-like rebaseline with identical OCR words/boxes, unchanged focus, and two fresh exact confirmations.
 - Record original and confirmed screenshot hashes and whether a re-review occurred; no raw PNG is persisted and no input is retried.
