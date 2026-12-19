@@ -11,7 +11,7 @@ import zipfile
 
 def install():
     base=Path(os.environ["LOCALAPPDATA"])/"WENSLink"/"WENS Operator"
-    dest=base/"1.1.9"
+    dest=base/"1.1.10"
     if dest.exists():
         raise FileExistsError(f"Installation already exists: {dest}")
     base.mkdir(parents=True,exist_ok=True)
@@ -35,7 +35,7 @@ def install():
 def main():
     root=tk.Tk()
     root.withdraw()
-    if not messagebox.askyesno("WENS Operator setup","Install WENS Operator v1.1.9 for the current Windows user?"):
+    if not messagebox.askyesno("WENS Operator setup","Install WENS Operator v1.1.10 for the current Windows user?"):
         root.destroy()
         return
     try:

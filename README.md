@@ -1,4 +1,4 @@
-# WENS Operator v1.1.9
+# WENS Operator v1.1.10
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -41,7 +41,7 @@ python -m operator_core flow "note demo.txt: Hello" "check demo.txt" --apply
 - **Stop** or Esc while the dashboard has focus requests cancellation between operations and before Calculator clicks. Move the pointer to a primary-screen corner for PyAutoGUI failsafe when Calculator is focused. Pending actions stop at checkpoints. An OS action already sent, OCR, loading a model or a browser request can finish. Stop does not undo earlier actions or close other apps. Review receipts before any rerun.
 - **Save as** deliberately saves editor text in plain text under the workspace as `flow-NAME.txt`. Use simple ASCII names. Existing names are never overwritten. Do not save credentials or sensitive text. Loading a saved flow previews it and requires fresh approval. Removing its file when idle deletes the saved workflow.
 - **Offline voice** uses the extracted English Vosk model folder and optional microphone index. Choose **Listen 5s**, wait for the prompt and say "seven plus five" or "list files". A recognized command replaces the editor after confirmation and needs approval. No audio is saved by the dashboard. Optional language extensions are described in [Language support](docs/LANGUAGE_SUPPORT.md). Microphone quality and recognition vary.
-- Browser verification is optional. Install with `python -m pip install -r requirements-browser.txt` then `python -m playwright install chromium --only-shell`. Try `verify page https://example.org/ Example Domain`. This uses a fresh headless Chromium page with scripts disabled, reads body text and checks a case-insensitive phrase. Only use trusted public pages. Requests may follow redirects. The browser does not share your signed-in session. Dynamic sites may fail. This is a text check, not verification of a transaction. The separate `open https://...` action uses your default browser.
+- Browser verification is optional. Install with `python -m pip install -r requirements-browser.txt` then `python -m playwright install chromium --only-shell`. Try `verify page https://example.org/ Example Domain`. This uses a fresh headless Chromium page with scripts disabled, reads body text and checks a case-insensitive phrase. Only use trusted public pages. The isolated browser allows one exact approved HTTPS document GET and refuses redirects and further requests. The separate default-browser launch does not enforce these restrictions. The browser does not share your signed-in session. Dynamic sites may fail. This is a text check, not verification of a transaction. The separate `open https://...` action uses your default browser.
 - Optional local checks on a graphical desktop: `python -m unittest discover -s tests -p smoke_dashboard.py -v` and `python -m unittest discover -s tests -p smoke_browser.py -v`. The browser test uses an intercepted fixture. These checks are separate from the default unit tests.
 
 ## Version 0.6 workflow planning and verification
@@ -450,3 +450,7 @@ dependency discovery. The doctor command reports tesseract_available and
 tesseract_discovery (standard_install or path). A discovered binary is not
 proof of its provenance or that the installed OCR language data works.
 The v1.1.8 source-only release and external runtime gates remain unchanged.
+
+## v1.1.10 browser approval hardening
+
+The optional isolated browser disables redirect following before sending a document response to Chromium, refuses all subsequent requests, and uses context-wide interception. The ordinary default browser is unchanged. The new guard requires real Chromium and Windows CI validation before release. See [Security review](docs/SECURITY_AUDIT_1110.md).

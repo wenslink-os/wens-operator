@@ -1,3 +1,5 @@
+v1.1.10 local verification: 260 unit tests discovered, 259 passed, 1 optional archive integration skipped. Six browser approval tests passed. Local Playwright API HTTPS redirect option validated; actual Chromium not installed, fresh Bandit/dependency scan and Windows CI pending. See SECURITY_AUDIT_1110.md.
+
 v1.1.9 local verification: 254 tests discovered on Linux; 253 passed and one optional PyInstaller archive integration skipped. 11 new Tesseract discovery/dispatch/doctor regression tests passed. Unfiltered application/packaging Bandit review: 10 LOW reviewed, zero unreviewed; source-only native security gates unchanged. Real Windows v1.1.8 calculator succeeded with a temporary PATH workaround; v1.1.9 automatic discovery and release CI remain to be tested on Windows.
 
 v1.1.8 pre-tag runtime correction: 243 tests discovered, 242 passed, one optional PyInstaller integration skipped. Live OpenSSL 3.5.10 normalized correctly; old, mismatched and pre-release versions rejected in tests. Windows CI rerun pending.

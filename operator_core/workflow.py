@@ -4,7 +4,7 @@ import re
 import uuid
 import hashlib
 from threading import Event
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urldefrag
 
 from .core import OperatorError, name_ok, parse_command, validate, canonical, digest
 from .desktop import WindowsBackend, sha, window_key
@@ -161,6 +161,40 @@ def check_page(page, url, phrase, stop):
                         "phrase_sha256":sha(phrase), "http_status":reply.status}
 
 
+def exact_document_route(page, url, stop):
+    """Allow one approved document GET; never send a redirect or another request."""
+    approved = urldefrag(url).url
+    used = False
+
+    def handle(route):
+        nonlocal used
+        request = route.request
+        if (used or stop.is_set() or request.method != "GET"
+                or request.resource_type != "document" or request.frame != page.main_frame
+                or request.url != approved or urlsplit(request.url).scheme != "https"):
+            route.abort()
+            return
+        used = True
+        # Playwright's normal route.continue_ follows redirects without invoking
+        # this handler again. Fetch with redirects disabled before fulfilling.
+        response = None
+        try:
+            response = route.fetch(max_redirects=0, timeout=10000)
+            if (stop.is_set() or not 200 <= response.status < 300
+                    or response.url != approved):
+                route.abort()
+                return
+            route.fulfill(response=response)
+        except Exception:
+            # Never fall back to continue_ or retry the network request.
+            route.abort()
+        finally:
+            if response is not None:
+                response.dispose()
+
+    return handle
+
+
 def browse(url, phrase, stop, form=None, inspect=False):
     try:
         from playwright.sync_api import sync_playwright
@@ -172,15 +206,7 @@ def browse(url, phrase, stop, form=None, inspect=False):
             try:
                 page = browser.new_page(java_script_enabled=False, accept_downloads=False,
                                         service_workers="block")
-                def route_request(route):
-                    request = route.request
-                    if (not stop.is_set() and request.method == "GET"
-                            and request.resource_type == "document" and request.frame == page.main_frame
-                            and urlsplit(request.url).scheme == "https"):
-                        route.continue_()
-                    else:
-                        route.abort()
-                page.route("**/*", route_request)
+                page.context.route("**/*", exact_document_route(page, url, stop))
                 if inspect:
                     guard(stop)
                     response=page.goto(url,wait_until="domcontentloaded",timeout=12000)

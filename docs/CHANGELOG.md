@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.10
+- Limit the optional isolated browser to one exact approved HTTPS document GET. Never follow redirects, load subresources, or retry denied requests.
+- Add unit regressions and a local HTTPS Chromium network smoke gate.
+
 ## 1.1.9
 - Resolve standard local Windows Tesseract installation without editing PATH; use the shared resolver in Dashboard and CLI.
 - Prefer the standard installation over PATH, ignore implicit current directory and shell scripts, and reject missing explicit overrides without fallback.
