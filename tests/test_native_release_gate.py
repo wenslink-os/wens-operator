@@ -20,6 +20,27 @@ RUNTIME = {
 
 
 class NativeReleaseGateTests(unittest.TestCase):
+    def test_openssl_3_version_normalization(self):
+        self.assertEqual(gate.openssl_version("OpenSSL 3.5.10 1 Dec 2026", 0x305000a0), "3.5.10")
+        self.assertEqual(gate.openssl_version("OpenSSL 3.5.11", 0x305000b0), "3.5.11")
+        self.assertEqual(gate.openssl_version("OpenSSL 3.0.16 11 Feb 2025", 0x30000100), "3.0.16")
+
+    def test_openssl_inconsistent_or_prerelease_refused(self):
+        for desc, number in (
+            ("OpenSSL 3.5.10 1 Dec 2026", 0x30500090),
+            ("OpenSSL 3.5.10-beta1", 0x305000a0),
+            ("LibreSSL 3.5.10", 0x305000a0),
+            ("OpenSSL 3.5.10", 0x305010a0),
+            ("OpenSSL 3.5.10", 0x305000a1),
+        ):
+            with self.subTest(desc=desc, number=number), self.assertRaises(ValueError):
+                gate.openssl_version(desc, number)
+
+    def test_normalized_old_openssl_still_blocked(self):
+        tls = gate.openssl_version("OpenSSL 3.5.9", 0x30500090)
+        with self.assertRaisesRegex(ValueError, "3.5.10"):
+            gate.validate_runtime(dict(RUNTIME, openssl=tls, openssl_description="OpenSSL "+tls))
+
     def test_runtime_baseline(self):
         gate.validate_runtime(RUNTIME)
         for key, bad in (("python", "3.12.10"), ("openssl", "3.0.16"),

@@ -78,3 +78,18 @@ must be verified. Broader native security review (including the native payload
 inside externally downloaded libraries), independent review and trusted
 code signing remain open. No legal or independent security clearance is
 claimed. Do not publish the older frozen candidates based on the source path.
+
+## v1.1.8 pre-tag runtime normalization correction
+
+Windows source-package CI run 50489807937 rejected the OpenSSL baseline before
+installation. The original code incorrectly sliced CPython's five-element
+OpenSSL version tuple. A live local OpenSSL 3.5.10 runtime returned
+(3, 5, 0, 10, 0) and packed integer 0x305000a0. The official Python 3.14.11
+Windows x64 embeddable ZIP's libcrypto DLL also contains the OpenSSL 3.5.10
+release string. The corrected gate verifies the release text and the OpenSSL
+3 packed integer together; it rejects inconsistent or pre-release data and
+retains the same minimum 3.5.10 LTS policy. CI now prints the observed runtime
+JSON before enforcing the baseline. The exact GitHub runner runtime has not
+yet been observed in a successful new run.
+
+Reference: https://docs.openssl.org/3.5/man3/OpenSSL_version/

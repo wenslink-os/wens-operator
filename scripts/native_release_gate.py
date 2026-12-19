@@ -30,6 +30,23 @@ def version_tuple(value):
     return tuple(map(int, value.split(".")))
 
 
+def openssl_version(description, number):
+    """Verify OpenSSL 3's text and packed-number forms independently.
+
+    CPython exposes the historical five-field tuple; e.g. OpenSSL 3.5.10
+    is (3, 5, 0, 10, 0), not (3, 5, 10, ...).
+    """
+    match = re.fullmatch(r"OpenSSL (\d+\.\d+\.\d+)(?: +\d{1,2} [A-Za-z]{3} \d{4})?", description)
+    if not match or type(number) is not int or not 0 <= number <= 0xffffffff:
+        raise ValueError("Unrecognized stable OpenSSL runtime version")
+    observed = version_tuple(match.group(1))
+    # OpenSSL 3 packs major/minor/patch as 0xMNN00PP0.
+    packed = ((number >> 28) & 15, (number >> 20) & 255, (number >> 4) & 255)
+    if observed[0] != 3 or observed != packed or number & 0x000ff00f:
+        raise ValueError("OpenSSL text and packed version disagree or are not stable OpenSSL 3")
+    return match.group(1)
+
+
 def runtime():
     import tkinter
     tcl = tkinter.Tcl()
@@ -40,7 +57,9 @@ def runtime():
         "implementation": platform.python_implementation(),
         "gil_enabled": getattr(sys, "_is_gil_enabled", lambda: True)(),
         "python": platform.python_version(),
-        "openssl": ".".join(map(str, ssl.OPENSSL_VERSION_INFO[:3])),
+        "openssl": openssl_version(ssl.OPENSSL_VERSION, ssl.OPENSSL_VERSION_NUMBER),
+        "openssl_version_info": list(ssl.OPENSSL_VERSION_INFO),
+        "openssl_version_number": hex(ssl.OPENSSL_VERSION_NUMBER),
         "openssl_description": ssl.OPENSSL_VERSION,
         "expat": ".".join(map(str, pyexpat.version_info)),
         "zlib": zlib.ZLIB_RUNTIME_VERSION,
@@ -158,9 +177,9 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("dist"))
     args = parser.parse_args()
     info = runtime()
+    print(json.dumps(info, indent=2), flush=True)
     validate_runtime(info)
     if args.runtime_only:
-        print(json.dumps(info, indent=2))
         return 0
     if args.archive is None:
         parser.error("--archive is required for a distribution audit")
