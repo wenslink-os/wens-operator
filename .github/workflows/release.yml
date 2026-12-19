@@ -29,6 +29,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Unit tests failed" }
           python -m venv .venv
           if ($LASTEXITCODE -ne 0) { throw "Environment creation failed" }
+      - name: Gate tagged source on unfiltered static security review
+        shell: powershell
+        run: |
+          python -m pip install bandit==1.9.4
+          if ($LASTEXITCODE -ne 0) { throw "Scanner installation failed" }
+          python -m bandit -r operator_core packaging --ignore-nosec --exit-zero -f json -o bandit-report.json
+          if ($LASTEXITCODE -ne 0) { throw "Scanner execution failed" }
+          python scripts/check-bandit-review.py bandit-report.json
+          if ($LASTEXITCODE -ne 0) { throw "Static review gate failed" }
+      - name: Preserve static scan evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tagged-static-review
+          path: bandit-report.json
+          if-no-files-found: warn
       - name: Build and smoke-test Windows installer
         shell: powershell
         run: .\scripts\build-windows.ps1

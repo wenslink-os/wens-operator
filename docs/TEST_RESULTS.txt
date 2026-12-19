@@ -1,3 +1,8 @@
+v1.1.1 local verification: 177 unit tests passed on Linux with Pillow 13.0.0.
+Bandit: 10 reviewed low-severity findings; raw report retained; review gate passed.
+Desktop dependency audit on Linux: 0 known vulnerabilities in 10 resolved packages.
+Windows CI and installer remain pending.
+
 v1.1.0 local verification: python -m unittest discover -s tests -q
 176 tests passed on Linux, including four new security regression tests.
 Windows build, live vulnerability scans, trusted signing and comparative runtime measurements remain pending.

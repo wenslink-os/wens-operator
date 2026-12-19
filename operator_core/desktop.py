@@ -130,9 +130,13 @@ def ocr_png(png: bytes, executable: str, language: str = "eng") -> tuple[Word, .
     binary = shutil.which(executable)
     if not binary:
         raise OperatorError("Tesseract not found. Install it locally or provide --tesseract.")
+    binary = str(Path(binary).resolve())
+    if sys.platform == "win32" and Path(binary).suffix.casefold() != ".exe":
+        raise OperatorError("Select a trusted Tesseract .exe, not a shell script.")
     try:
         result = subprocess.run([binary, "stdin", "stdout", "-l", language, "tsv"],
-                                input=png, capture_output=True, timeout=20, check=True)
+                                input=png, capture_output=True, timeout=20, check=True, shell=False,
+                                cwd=str(Path(binary).parent))
     except (OSError, subprocess.SubprocessError) as exc:
         raise OperatorError("Tesseract OCR failed or timed out.") from exc
     return parse_tsv(result.stdout.decode("utf-8", errors="replace"))
@@ -497,8 +501,9 @@ class DesktopOperator:
             self.sleep(0.4)
             try:
                 after = self.backend.observe(allow_dirty=action == "type")
-            except Exception:
-                continue
+            except Exception as exc:
+                return {"status": "uncertain", "evidence": {**evidence, "proof": "observation_failed",
+                        "error": type(exc).__name__, "retry": False}}
             if not same_window(first.window, after.window, allow_dirty=action == "type"):
                 break
             proof = expected_proof(after, expected)

@@ -64,6 +64,17 @@ class DesktopTests(unittest.TestCase):
         r=DesktopOperator(b,sleep=lambda _:None).perform("click","Save","Done",True)
         self.assertEqual(r["status"],"verified"); self.assertEqual(r["evidence"]["after_sha256"],"two")
         b.click.assert_called_once()
+    def test_postcondition_observation_exception_is_recorded_without_retry(self):
+        f=frame([("Save",10)])
+        b=backend(f,f,RuntimeError("private detail"))
+        result=DesktopOperator(b,sleep=lambda _:None).perform("click","Save","Done",True)
+        self.assertEqual(result["status"],"uncertain")
+        self.assertEqual(result["evidence"]["proof"],"observation_failed")
+        self.assertEqual(result["evidence"]["error"],"RuntimeError")
+        self.assertFalse(result["evidence"]["retry"])
+        self.assertNotIn("private detail",str(result))
+        self.assertEqual(b.observe.call_count,3)
+        b.click.assert_called_once()
     def test_missing_postcondition_no_retry(self):
         f=frame([("Save",10)])
         b=backend(f,f,f,f,f)

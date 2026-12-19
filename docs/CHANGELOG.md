@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+- Pin Pillow 13.0.0 to address the reported 42 advisories in Pillow 12.3.0.
+- Preserve the unfiltered Bandit report and require a source-bound, documented review for every finding; reject new or changed findings on main and tagged releases.
+- Report failed post-input desktop observations as uncertain without input retry, resolve OCR executable paths and reject Windows script dispatch.
+
 ## 1.1.0
 - Harden Windows application resolution, external runtime environment and browser final URL evidence.
 - Pin GitHub action versions, separate release write privileges, add audit gate, Python dependency SBOM and build provenance.

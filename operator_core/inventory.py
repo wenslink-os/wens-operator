@@ -74,7 +74,7 @@ def installed_apps():
     try:
         result = subprocess.run([str(binary), "-NoProfile", "-NonInteractive", "-Command", script],
                                 capture_output=True, timeout=25, check=True, shell=False,
-                                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+                                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0), cwd=str(binary.parent))
         if len(result.stdout)>2*1024*1024:
             raise OperatorError("Application inventory exceeded its output limit.")
         raw = json.loads(result.stdout.decode("utf-8-sig")) if result.stdout.strip() else []

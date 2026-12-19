@@ -1,5 +1,6 @@
 from __future__ import annotations
-import hashlib, json, os, re, subprocess, sys, time, uuid, webbrowser
+import hashlib, json, os, re, sys, time, uuid, webbrowser
+import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
 from .locales import command_alias
