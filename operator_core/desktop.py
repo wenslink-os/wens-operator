@@ -64,6 +64,7 @@ class Frame:
     digest: str
     words: tuple[Word, ...]
     native: NativeState = NativeState()
+    focus: tuple[int, int, int] | None = None
 
 def parse_tsv(tsv: str, confidence: float = 60) -> tuple[Word, ...]:
     result = []
@@ -216,6 +217,17 @@ class WindowsBackend:
         self.pointer = WindowsInput(self.user)
         self.grab = ImageGrab.grab
         self.title, self.tesseract, self.language = title, tesseract, language
+        class GUIThreadInfo(ctypes.Structure):
+            _fields_ = [("cbSize", wt.DWORD), ("flags", wt.DWORD),
+                        ("hwndActive", wt.HWND), ("hwndFocus", wt.HWND),
+                        ("hwndCapture", wt.HWND), ("hwndMenuOwner", wt.HWND),
+                        ("hwndMoveSize", wt.HWND), ("hwndCaret", wt.HWND),
+                        ("rcCaret", wt.RECT)]
+        self.gui_info = GUIThreadInfo
+        self.user.GetGUIThreadInfo.argtypes = [wt.DWORD, ctypes.POINTER(GUIThreadInfo)]
+        self.user.GetGUIThreadInfo.restype = wt.BOOL
+        self.user.IsChild.argtypes = [wt.HWND, wt.HWND]
+        self.user.IsChild.restype = wt.BOOL
         self.user.GetForegroundWindow.restype = wt.HWND
         self.user.GetWindowTextLengthW.argtypes = [wt.HWND]
         self.user.GetWindowTextLengthW.restype = ctypes.c_int
@@ -387,20 +399,75 @@ class WindowsBackend:
         return target
 
 
-    def observe(self, allow_dirty: bool = False) -> Frame:
-        window = self.current(allow_dirty=allow_dirty)
+    def keyboard_focus(self, window: Window) -> tuple[int, int, int]:
+        """Bind input to the current focus HWND and process, not just the title."""
+        pid = self.wt.DWORD()
+        thread = self.user.GetWindowThreadProcessId(window.handle, ctypes.byref(pid))
+        info = self.gui_info()
+        info.cbSize = ctypes.sizeof(info)
+        if not thread or pid.value != window.pid or not self.user.GetGUIThreadInfo(thread, ctypes.byref(info)):
+            raise OperatorError("Keyboard focus could not be verified.")
+        if (int(info.hwndActive or 0) != window.handle or not info.hwndFocus
+                or info.flags & 0x1e or info.hwndMenuOwner or info.hwndMoveSize or info.hwndCapture):
+            raise OperatorError("Keyboard focus is unavailable or a menu is active.")
+        focus = int(info.hwndFocus)
+        if focus != window.handle and not self.user.IsChild(window.handle, focus):
+            raise OperatorError("Keyboard focus is outside the target window.")
+        focus_pid = self.wt.DWORD()
+        focus_thread = self.user.GetWindowThreadProcessId(focus, ctypes.byref(focus_pid))
+        allowed = {window.pid}
+        if window.hosted_pid:
+            allowed.add(window.hosted_pid)
+        if not focus_thread or focus_pid.value not in allowed:
+            raise OperatorError("Keyboard focus process changed.")
+        return focus, int(focus_thread), int(focus_pid.value)
+
+    def capture_png(self, window: Window) -> bytes:
         image = self.grab(bbox=window.bounds)
         expected = (window.bounds[2]-window.bounds[0], window.bounds[3]-window.bounds[1])
         if image.size != expected or image.width*image.height > 12_000_000:
             raise OperatorError("Capture scale mismatch or oversized client area.")
         buffer = io.BytesIO()
         image.save(buffer, format="PNG")
-        png = buffer.getvalue()
+        return buffer.getvalue()
+
+    def observe(self, allow_dirty: bool = False, typing: bool = False) -> Frame:
+        window = self.current(allow_dirty=allow_dirty)
+        focus = self.keyboard_focus(window) if typing else None
+        png = self.capture_png(window)
         words = ocr_png(png, self.tesseract, self.language)
         native = query_calculator(window)
         if self.current(allow_dirty=allow_dirty) != window:
             raise OperatorError("Foreground changed during OCR.")
-        return Frame(window, hashlib.sha256(png).hexdigest(), words, native)
+        if typing and self.keyboard_focus(window) != focus:
+            raise OperatorError("Keyboard focus changed during OCR.")
+        return Frame(window, hashlib.sha256(png).hexdigest(), words, native, focus)
+
+    def confirm_typing(self, frame: Frame, sleep=time.sleep) -> int:
+        """Use rapid exact-hash samples rather than another slow OCR per sample.
+
+        Two consecutive samples must match the OCR-checked frame byte for byte.
+        A blinking caret can return to its original state; no pixels are masked.
+        """
+        if frame.focus is None:
+            raise OperatorError("Keyboard focus was not recorded.")
+        matched = 0
+        deadline = time.monotonic() + 3.0
+        for sample in range(1, 21):
+            if time.monotonic() >= deadline:
+                break
+            if hasattr(self, "stop_check"):
+                self.stop_check()
+            if self.current() != frame.window or self.keyboard_focus(frame.window) != frame.focus:
+                raise OperatorError("Window or keyboard focus changed before typing.")
+            digest = hashlib.sha256(self.capture_png(frame.window)).hexdigest()
+            if self.current() != frame.window or self.keyboard_focus(frame.window) != frame.focus:
+                raise OperatorError("Window or keyboard focus changed during capture.")
+            matched = matched + 1 if digest == frame.digest else 0
+            if matched >= 2 and time.monotonic() < deadline:
+                return sample
+            sleep(0.075)
+        raise OperatorError("Target unstable; action cancelled before dispatch.")
 
     def click(self, window: Window, x: int, y: int):
         if self.current() != window:
@@ -412,18 +479,24 @@ class WindowsBackend:
             self.stop_check()
         self.pointer.click()
 
-    def type_text(self, window: Window, text: str):
+    def type_text(self, window: Window, text: str, expected_focus=None):
         if self.current() != window:
             raise OperatorError("Foreground changed before typing.")
+        focus = self.keyboard_focus(window)
+        if expected_focus is not None and expected_focus != focus:
+            raise OperatorError("Keyboard focus changed before typing.")
         # One character at a time, checking focus and allowing failsafe interruptions.
         for index, character in enumerate(text):
             if not same_window(window, self.current(allow_dirty=index>0), allow_dirty=index>0):
                 raise OperatorError("Foreground identity changed; partial input possible.")
             if hasattr(self, "stop_check"):
                 self.stop_check()
+            if self.keyboard_focus(window) != focus:
+                raise OperatorError("Keyboard focus changed; partial input possible.")
             self.pointer.write(character, interval=0.02)
-        if not same_window(window, self.current(allow_dirty=True), allow_dirty=True):
-            raise OperatorError("Foreground changed after input; review the result.")
+        if (not same_window(window, self.current(allow_dirty=True), allow_dirty=True)
+                or self.keyboard_focus(window) != focus):
+            raise OperatorError("Foreground or keyboard focus changed after input; review the result.")
 
 class DesktopOperator:
     def __init__(self, backend, sleep=time.sleep):
@@ -447,7 +520,7 @@ class DesktopOperator:
             raise OperatorError("Typing is limited to 120 printable ASCII characters.")
         if expected is not None and (not expected.strip() or len(expected)>160):
             raise OperatorError("Invalid expected label.")
-        first = self.backend.observe()
+        first = self.backend.observe(typing=True) if action == "type" else self.backend.observe()
         if not input_allowed(first.window):
             raise OperatorError("Input requires an allowlisted executable or an authenticated Calculator package inside the trusted Windows host.")
         require_baseline(first, expected)
@@ -459,27 +532,33 @@ class DesktopOperator:
                     "window": first.window.title, "box": box, "locator": locator, "expected": expected, "side_effects": False}
         # Bounded re-observation before dispatch. Never retry a dispatched input.
         recovered = 0
-        for _ in range(2):
-            second = self.backend.observe()
-            if second.window != first.window:
-                raise OperatorError("Window identity changed; action cancelled.")
-            require_baseline(second, expected)
-            if expected and expected_proof(second, expected):
-                raise OperatorError("Expected label appeared before input; action cancelled.")
-            other, other_locator = resolve_target(second, target) if action == "click" else (None, "keyboard")
-            if action == "click" and other == box and other_locator == locator:
-                first = second
-                break
-            if action == "type" and second.digest == first.digest:
-                first = second
-                break
-            first, box, locator = second, other, other_locator
-            recovered += 1
+        stability_samples = None
+        if action == "type" and isinstance(self.backend, WindowsBackend):
+            stability_samples = self.backend.confirm_typing(first, sleep=self.sleep)
         else:
-            raise OperatorError("Target unstable; action cancelled before dispatch.")
+            for _ in range(2):
+                second = self.backend.observe()
+                if second.window != first.window:
+                    raise OperatorError("Window identity changed; action cancelled.")
+                require_baseline(second, expected)
+                if expected and expected_proof(second, expected):
+                    raise OperatorError("Expected label appeared before input; action cancelled.")
+                other, other_locator = resolve_target(second, target) if action == "click" else (None, "keyboard")
+                if action == "click" and other == box and other_locator == locator:
+                    first = second
+                    break
+                if action == "type" and second.digest == first.digest:
+                    first = second
+                    break
+                first, box, locator = second, other, other_locator
+                recovered += 1
+            else:
+                raise OperatorError("Target unstable; action cancelled before dispatch.")
         evidence = {"window_sha256": sha(first.window.title), "target_sha256": sha(target),
                     "before_sha256": first.digest, "reobservations": recovered, "locator": locator,
                     "executable": first.window.executable, "hosted_package": first.window.hosted_package}
+        if stability_samples is not None:
+            evidence.update(stability_samples=stability_samples, keyboard_focus_guard="matched")
         try:
             if action == "click":
                 left, top, right, bottom = box
@@ -489,7 +568,10 @@ class DesktopOperator:
                     raise OperatorError("OCR target is outside the client area.")
                 self.backend.click(first.window, x, y)
             else:
-                self.backend.type_text(first.window, target)
+                if first.focus is not None:
+                    self.backend.type_text(first.window, target, expected_focus=first.focus)
+                else:
+                    self.backend.type_text(first.window, target)
         except Exception as exc:
             # An exception can occur after partial input. Do not claim failure without side effects.
             detail = {"reason": str(exc)} if isinstance(exc, OperatorError) else {}

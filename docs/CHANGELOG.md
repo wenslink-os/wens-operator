@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3
+- Native typing now verifies the keyboard focus HWND/thread/process and rejects active menus or capture.
+- Rapid, bounded exact-PNG hash confirmation tolerates a returning blink phase without masking pixels or accepting different content.
+- Check window and focus before each character; preserve uncertain/no-retry behavior on partial input.
+
 ## 1.1.2
 - Remove PyAutoGUI/MouseInfo from desktop dependencies and build; use native guarded Win32 input.
 - Include actual third-party notices, a Python build-environment inventory and frozen native-file hashes in the installer payload and as a release sidecar.

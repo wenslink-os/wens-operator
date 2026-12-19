@@ -1,0 +1,87 @@
+{
+  "scanner": "bandit 1.9.4",
+  "scope": [
+    "operator_core",
+    "packaging"
+  ],
+  "reviewer": "development assistant; not independent",
+  "files": {
+    "operator_core/core.py": "51217c5fce51d01e630fd870970327f73b1e82a2ef76cbb3237a7cba901908ba",
+    "operator_core/desktop.py": "408c7dd20353aedbed1bcbb61b23ed4cf5ac425f72e8e6083bd274ba0c694330",
+    "operator_core/inventory.py": "df45865183e7302b67933537743c32f62c928dcc3578c8096e21164c44de1a70",
+    "operator_core/local_server.py": "998ec409a95bad43a1013d49aa39894dc23229c95eaf37d78b6b19ad549925b3",
+    "packaging/installer.py": "dcf3bcab153a457b274b8310f934adafda25e5dbe5faa0ea81ca8a448147d21c"
+  },
+  "findings": [
+    {
+      "file": "operator_core/core.py",
+      "line": 3,
+      "test": "B404",
+      "severity": "LOW",
+      "reason": "Required for fixed, allowlisted desktop application dispatch."
+    },
+    {
+      "file": "operator_core/core.py",
+      "line": 186,
+      "test": "B603",
+      "severity": "LOW",
+      "reason": "Fixed app mapping, shell=False, Windows system path; other platforms trust local PATH."
+    },
+    {
+      "file": "operator_core/desktop.py",
+      "line": 11,
+      "test": "B404",
+      "severity": "LOW",
+      "reason": "Required for local Tesseract OCR."
+    },
+    {
+      "file": "operator_core/desktop.py",
+      "line": 140,
+      "test": "B603",
+      "severity": "LOW",
+      "reason": "Resolved user-selected trusted OCR binary, fixed arguments, validated language, shell=False and bounded timeout."
+    },
+    {
+      "file": "operator_core/inventory.py",
+      "line": 63,
+      "test": "B404",
+      "severity": "LOW",
+      "reason": "Required for current-user Windows Start menu inventory."
+    },
+    {
+      "file": "operator_core/inventory.py",
+      "line": 76,
+      "test": "B603",
+      "severity": "LOW",
+      "reason": "Fixed system PowerShell executable and constant script, shell=False, fixed working directory and timeout."
+    },
+    {
+      "file": "operator_core/local_server.py",
+      "line": 7,
+      "test": "B404",
+      "severity": "LOW",
+      "reason": "Required for explicitly selected local llama.cpp runtime."
+    },
+    {
+      "file": "operator_core/local_server.py",
+      "line": 96,
+      "test": "B603",
+      "severity": "LOW",
+      "reason": "Absolute validated runtime path and GGUF, fixed arguments, shell=False, restricted environment; trusted binary, not sandboxed."
+    },
+    {
+      "file": "operator_core/local_server.py",
+      "line": 99,
+      "test": "B603",
+      "severity": "LOW",
+      "reason": "Absolute validated runtime path and GGUF, fixed arguments, shell=False, restricted environment; trusted binary, not sandboxed."
+    },
+    {
+      "file": "packaging/installer.py",
+      "line": 44,
+      "test": "B606",
+      "severity": "LOW",
+      "reason": "Open only the newly installed directory on explicit confirmation."
+    }
+  ]
+}

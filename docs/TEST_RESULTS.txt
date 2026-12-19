@@ -1,3 +1,6 @@
+v1.1.3 local verification: 192 tests passed on Linux, including 10 new typing/focus tests.
+Unfiltered Bandit review gate passed (10 reviewed low findings). Live Windows focus/typing and installer remain pending.
+
 v1.1.2 local verification: 182 tests passed on Linux; 5 new Win32 input mock/ABI tests.
 Bandit raw review gate passed. Notice collection verified using a fixture executable and actual installed Pillow license; Windows frozen build and live input remain pending.
 

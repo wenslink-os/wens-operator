@@ -114,6 +114,7 @@ class DesktopTests(unittest.TestCase):
         backend=WindowsBackend.__new__(WindowsBackend)
         backend.current=Mock(side_effect=[WINDOW,WINDOW,dirty,dirty,dirty])
         backend.pointer=Mock()
+        backend.keyboard_focus=Mock(return_value=(11,12,10))
         backend.type_text(WINDOW,"abc")
         self.assertEqual([call.args[0] for call in backend.pointer.write.call_args_list],list("abc"))
 
@@ -122,6 +123,7 @@ class DesktopTests(unittest.TestCase):
         backend=WindowsBackend.__new__(WindowsBackend)
         backend.current=Mock(side_effect=[WINDOW,WINDOW,other])
         backend.pointer=Mock()
+        backend.keyboard_focus=Mock(return_value=(11,12,10))
         with self.assertRaises(OperatorError): backend.type_text(WINDOW,"abc")
         backend.pointer.write.assert_called_once_with("a",interval=0.02)
 

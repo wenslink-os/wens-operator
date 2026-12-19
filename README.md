@@ -1,4 +1,4 @@
-# WENS Operator v1.1.2
+# WENS Operator v1.1.3
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -93,7 +93,7 @@ From a Windows checkout with an existing virtual environment:
 
 This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup-v<version>-<build-id>.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\1.1.2`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\1.1.3`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 
@@ -381,3 +381,7 @@ Desktop builds pin Pillow 13.0.0. The unfiltered Bandit report is retained; the 
 Windows pointer and printable ASCII input are implemented using the Win32 APIs behind the existing approval and foreground guards. PyAutoGUI and its MouseInfo dependency are no longer required. Windows runtime validation of the new input adapter is required before publishing.
 
 A draft Windows build includes `ThirdPartyNotices/` alongside the installed executable and an identical notice ZIP as a release sidecar. The package inventory, actual discovered notices and native-file hashes are review evidence, not a legal clearance or a full native SBOM. Consult [Third-Party Review](docs/THIRD_PARTY_REVIEW_112.md) before publication. The signing policy is described in [Code Signing](docs/CODE_SIGNING.md).
+
+## v1.1.3 native typing stability
+
+For approved Windows typing the backend records a focus identity and an OCR-checked screenshot. It requires two consecutive, byte-identical PNG matches to that original screenshot within a bounded confirmation window. A blinking caret can return to the same state without needing another OCR operation per sample. Changed focus, active menus, mismatched pixels and unstable targets cancel before typing. Focus is checked before each character; input is not retried after dispatch. This does not guarantee focus is semantically an editor field or eliminate OS races. The user must focus the intended editor body. See [typing stability tests](docs/NATIVE_TYPING_113.md).
