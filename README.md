@@ -514,3 +514,9 @@ demonstrated WENS exploit. Twelve component queries now require valid advisory
 responses and, for zero results, an active exact-version NVD CPE entry.
 See [native gate expansion](docs/NATIVE_GATE_EXPANSION.md) for audit-only
 instructions, limitations and unresolved external dependencies.
+
+The Windows follow-up raises the scoped SQLite floor to 3.54.0, rejects
+release-candidate-only CPE coverage for stable versions, and records
+installed wheel SBOM documents for manual review. It does not confer
+vulnerability clearance or change the installed runtime. See
+[Windows native gate retest](docs/NATIVE_GATE_WINDOWS_RETEST.md).

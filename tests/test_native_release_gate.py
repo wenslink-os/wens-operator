@@ -196,3 +196,61 @@ class NativeReleaseGateTests(unittest.TestCase):
             return io.BytesIO(json.dumps({"totalResults": 2, "startIndex": 0, "products": items}).encode())
         self.assertEqual(gate.nvd_query("sqlite", "sqlite", "3.55.0", opener, lambda _: None)["result"],
                          "unindexed_cpe")
+
+    def test_stable_cpe_cannot_be_cleared_by_rc_or_linux_entry(self):
+        def opener(request, timeout):
+            if "/cpes/" not in request.full_url:
+                obj = {"totalResults": 0, "startIndex": 0, "vulnerabilities": []}
+            else:
+                names = ["cpe:2.3:a:littlecms:little_cms:2.19:rc1:*:*:*:*:*:*",
+                         "cpe:2.3:a:littlecms:little_cms:2.19:*:*:*:*:linux:*:*"]
+                obj = {"totalResults": len(names), "startIndex": 0,
+                       "products": [{"cpe": {"cpeName": n, "deprecated": False}} for n in names]}
+            return io.BytesIO(json.dumps(obj).encode())
+        row = gate.nvd_query("littlecms", "little_cms", "2.19", opener, lambda _: None)
+        self.assertEqual(row["result"], "unindexed_cpe")
+        self.assertEqual(len(row["dictionary_excluded"]), 2)
+        self.assertEqual(row["dictionary_matches"], [])
+
+    def test_stable_cpe_with_no_update_accepted_alongside_rc(self):
+        stable = "cpe:2.3:a:littlecms:little_cms:2.19:-:*:*:*:*:*:*"
+        rc = stable.replace("2.19:-", "2.19:rc2")
+        def opener(request, timeout):
+            if "/cpes/" not in request.full_url:
+                obj = {"totalResults": 0, "startIndex": 0, "vulnerabilities": []}
+            else:
+                obj = {"totalResults": 2, "startIndex": 0,
+                       "products": [{"cpe": {"cpeName": n, "deprecated": False}} for n in (stable, rc)]}
+            return io.BytesIO(json.dumps(obj).encode())
+        row = gate.nvd_query("littlecms", "little_cms", "2.19", opener, lambda _: None)
+        self.assertEqual(row["dictionary_matches"], [stable])
+        self.assertEqual(row["dictionary_excluded"], [rc])
+        self.assertEqual(row["result"], "no_indexed_matches")
+
+    def test_sqlite_3532_is_no_longer_sufficient(self):
+        for v, passed in (("3.53.2", False), ("3.53.4", False), ("3.54.0", True)):
+            row = gate.audit_runtime(dict(RUNTIME, sqlite=v),
+                                     query=lambda *args: {"result": "no_indexed_matches"},
+                                     pause=lambda _: None)
+            self.assertEqual(row["sqlite_baseline"]["passed"], passed)
+            self.assertEqual(row["gate_passed"], passed)
+
+    def test_harfbuzz_feature_absence_does_not_bypass_gate(self):
+        info = dict(RUNTIME, pillow_features={k: v for k, v in RUNTIME["pillow_features"].items()
+                                             if k != "harfbuzz"},
+                    pillow_raqm_supported=False, pillow_harfbuzz_feature_supported=False)
+        row = gate.audit_runtime(info, query=lambda *args: {"result": "no_indexed_matches"},
+                                 pause=lambda _: None)
+        self.assertFalse(row["gate_passed"])
+        self.assertFalse(row["pillow_feature_observation"]["harfbuzz_feature_supported"])
+        self.assertEqual(next(r for r in row["results"] if r["component"] == "pillow_harfbuzz")["result"],
+                         "unavailable")
+
+    def test_cli_match_stays_blocking_even_on_new_sqlite(self):
+        def query(vendor, product, version):
+            if product == "sqlite":
+                return {"result": "matches", "cve_ids": ["CVE-2026-119586"]}
+            return {"result": "no_indexed_matches"}
+        row = gate.audit_runtime(RUNTIME, query=query, pause=lambda _: None)
+        self.assertFalse(row["gate_passed"])
+        self.assertTrue(row["sqlite_baseline"]["passed"])

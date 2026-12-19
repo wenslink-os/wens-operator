@@ -73,3 +73,26 @@ class RuntimeEvidenceTests(unittest.TestCase):
                     target.write_bytes(b"abc")
                     row = MODULE.distribution_native_evidence(target, base, scripts)
                     self.assertIn("error_type", row)
+
+    def test_embedded_sbom_is_hashed_and_retained_as_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "pillow-13.0.0.dist-info" / "sboms" / "deps.json"
+            target.parent.mkdir(parents=True)
+            target.write_text('{"components":[{"name":"harfbuzz","version":"14.5.0"}]}', encoding="utf-8")
+            info = MODULE.embedded_sbom_evidence(target, root)
+            self.assertEqual(info["document"]["components"][0]["name"], "harfbuzz")
+            self.assertIn("sha256", info)
+            self.assertIn("not independently verified", info["scope"])
+
+    def test_invalid_or_outside_embedded_sbom_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "x.dist-info" / "sboms" / "deps.json"
+            target.parent.mkdir(parents=True)
+            target.write_text("not json", encoding="utf-8")
+            self.assertIn("error_type", MODULE.embedded_sbom_evidence(target, root))
+            target.write_text("{}", encoding="utf-8")
+            self.assertIn("error_type", MODULE.embedded_sbom_evidence(target, root / "x.dist-info"))
+            with patch.object(MODULE, "SBOM_LIMIT", 1):
+                self.assertIn("error_type", MODULE.embedded_sbom_evidence(target, root))

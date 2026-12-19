@@ -31,8 +31,9 @@ PILLOW_CPE = (
     ("littlecms", "little_cms", "littlecms2"),
     ("harfbuzz_project", "harfbuzz", "harfbuzz"), ("webmproject", "libwebp", "webp"),
 )
-# Conservative floor for the two documented FTS5 findings, not a security claim.
-SQLITE_MIN = (3, 53, 2)
+# Conservative floor for the reviewed core-library findings, not a security claim.
+# CLI-only and all additional indexed findings remain blocking.
+SQLITE_MIN = (3, 54, 0)
 UNRESOLVED = ["zlib-ng (Python and Pillow)", "Tcl/Tk exact build and advisories",
               "bzip2", "libffi", "XZ/liblzma", "libmpdec", "libtommath", "zstd",
               "Pillow embedded libraries (additional/static/transitive dependencies)",
@@ -93,11 +94,16 @@ def runtime(include_advisories=False):
         with closing(sqlite3.connect(":memory:")) as connection:
             source_id = connection.execute("select sqlite_source_id()").fetchone()[0]
             compile_options = [r[0] for r in connection.execute("pragma compile_options")]
+            modules = sorted(r[0] for r in connection.execute("pragma module_list"))
+            defensive = connection.getconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE)
         info.update(sqlite=sqlite3.sqlite_version, sqlite_source_id=source_id,
                     sqlite_compile_options=compile_options,
+                    sqlite_modules=modules, sqlite_defensive_default=defensive,
                     libmpdec=getattr(decimal, "__libmpdec_version__", None))
         info["pillow_features"] = {name: features.version(name)
                                    for name in sorted(features.get_supported())}
+        info["pillow_raqm_supported"] = features.check_feature("raqm")
+        info["pillow_harfbuzz_feature_supported"] = features.check_feature("harfbuzz")
     return info
 
 
@@ -191,6 +197,7 @@ def nvd_query(vendor, product, version, opener=urllib.request.urlopen, pause=tim
         raise ValueError("Incomplete NVD CPE dictionary response")
     prefix = f"cpe:2.3:a:{vendor}:{product}:{version}:"
     names = set()
+    excluded = set()
     for row in products:
         entry = row["cpe"]
         name = entry["cpeName"]
@@ -198,9 +205,18 @@ def nvd_query(vendor, product, version, opener=urllib.request.urlopen, pause=tim
         if not isinstance(name, str) or type(deprecated) is not bool:
             raise ValueError("Invalid NVD CPE dictionary record")
         if not deprecated and name.startswith(prefix):
-            names.add(name)
+            # A stable numeric version must not be cleared using RC/beta
+            # entries or entries restricted to a different target platform.
+            # Accept only generic, non-update-specific names; specific
+            # editions or targets need separate evidence, not a guess.
+            fields = name.split(":")
+            if len(fields) == 13 and all(field in {"*", "-"} for field in fields[6:]):
+                names.add(name)
+            else:
+                excluded.add(name)
     names = sorted(names)
     return dict(result, dictionary_query=dictionary_url, dictionary_matches=names,
+                dictionary_excluded=sorted(excluded),
                 result="no_indexed_matches" if names else "unindexed_cpe")
 
 
@@ -247,12 +263,20 @@ def audit_runtime(info, query=nvd_query, pause=time.sleep):
     baseline = {"sqlite": info.get("sqlite"), "minimum": ".".join(map(str, SQLITE_MIN)),
                 "passed": sqlite_ok, "source_id": info.get("sqlite_source_id"),
                 "compile_options": info.get("sqlite_compile_options"),
-                "reason": "Conservative upstream floor for CVE-2026-11822 and CVE-2026-11824; no backport exception assumed"}
+                "reason": "Conservative upstream floor for reviewed core SQLite findings through CVE-2026-119591; no backport exception assumed",
+                "observed_modules": info.get("sqlite_modules"),
+                "observed_defensive_default": info.get("sqlite_defensive_default"),
+                "scope": "Version and feature observations only; no CVE suppression or application exploitability claim"}
     return {
         "scope": "CPE-based advisory scan of observed Python, OpenSSL, Expat, SQLite and eight Pillow feature libraries; no indexed results is not proof of security",
         "queried_utc": datetime.now(timezone.utc).isoformat(),
         "results": results,
         "observed_pillow_features": info.get("pillow_features"),
+        "pillow_feature_observation": {
+            "raqm_supported": info.get("pillow_raqm_supported"),
+            "harfbuzz_feature_supported": info.get("pillow_harfbuzz_feature_supported"),
+            "scope": "Feature detection is not native linkage or absence proof. Missing HarfBuzz version still blocks."
+        },
         "sqlite_baseline": baseline,
         "unresolved_external_components": list(UNRESOLVED),
         "audit_complete": False,

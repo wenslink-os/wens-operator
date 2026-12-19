@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 
 NATIVE = {".dll", ".pyd", ".exe", ".so", ".dylib"}
 LIMIT = 512 * 1024 * 1024
+SBOM_LIMIT = 2 * 1024 * 1024
+SBOM_COUNT = 8
 
 
 def fingerprint(path):
@@ -63,6 +65,30 @@ def distribution_native_evidence(path, base, scripts):
     return file_evidence(path, base)
 
 
+def embedded_sbom_evidence(path, base):
+    """Read only bounded JSON SBOM data under installed package metadata."""
+    try:
+        candidate = path.resolve(strict=True)
+        relative = candidate.relative_to(base.resolve(strict=True))
+        if (len(relative.parts) < 3 or not relative.parts[0].endswith(".dist-info")
+                or relative.parts[1] != "sboms" or candidate.suffix.lower() != ".json"):
+            raise ValueError("not an installed JSON SBOM")
+        if not candidate.is_file() or candidate.stat().st_size > SBOM_LIMIT:
+            raise ValueError("invalid SBOM size")
+        with candidate.open("rb") as stream:
+            data = stream.read(SBOM_LIMIT + 1)
+        if len(data) > SBOM_LIMIT:
+            raise ValueError("SBOM size limit exceeded")
+        document = json.loads(data)
+        if not isinstance(document, dict):
+            raise ValueError("invalid SBOM document")
+        return {"path": relative.as_posix(), "bytes": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(), "document": document,
+                "scope": "Installed metadata claim, not independently verified build provenance"}
+    except (OSError, ValueError) as exc:
+        return {"path": path.name, "error_type": type(exc).__name__}
+
+
 def distribution_rows():
     scripts = Path(sysconfig.get_path("scripts")).resolve()
     roots = {Path(sysconfig.get_path(key)).resolve() for key in ("purelib", "platlib")}
@@ -70,12 +96,20 @@ def distribution_rows():
                        key=lambda d: (d.metadata.get("Name") or "").lower()):
         files = []
         notices = []
+        sboms = []
+        sbom_truncated = False
         base = Path(dist.locate_file("")).resolve()
         if base not in roots:
             continue
         for entry in dist.files or ():
             name = str(entry).replace("\\", "/")
-            if Path(name).suffix.lower() in NATIVE:
+            parts = name.split("/")
+            if len(parts) >= 3 and parts[0].endswith(".dist-info") and parts[1] == "sboms":
+                if len(sboms) >= SBOM_COUNT:
+                    sbom_truncated = True
+                else:
+                    sboms.append(embedded_sbom_evidence(Path(dist.locate_file(entry)), base))
+            elif Path(name).suffix.lower() in NATIVE:
                 files.append(distribution_native_evidence(Path(dist.locate_file(entry)), base, scripts))
             elif "license" in name.lower() or "notice" in name.lower() or "copying" in name.lower():
                 if ".dist-info/" in name.lower():
@@ -83,7 +117,8 @@ def distribution_rows():
         yield {"name": dist.metadata.get("Name"), "version": dist.version,
                "license_expression": dist.metadata.get("License-Expression"),
                "record_available": dist.files is not None,
-               "native_files": files, "notice_files": notices}
+               "native_files": files, "notice_files": notices,
+               "embedded_sboms": sboms, "embedded_sboms_truncated": sbom_truncated}
 
 
 def observe_runtime():
@@ -95,6 +130,9 @@ def observe_runtime():
     with closing(sqlite3.connect(":memory:")) as connection:
         out["sqlite_source_id"] = connection.execute("select sqlite_source_id()").fetchone()[0]
         out["sqlite_compile_options"] = [r[0] for r in connection.execute("pragma compile_options")]
+        out["sqlite_modules"] = sorted(r[0] for r in connection.execute("pragma module_list"))
+        if hasattr(connection, "getconfig"):
+            out["sqlite_defensive_default"] = connection.getconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE)
     try:
         import tkinter
         out["tcl"] = tkinter.Tcl().eval("info patchlevel")
@@ -106,6 +144,8 @@ def observe_runtime():
         out["pillow_features"] = {
             name: features.version(name) for name in sorted(features.get_supported())
         }
+        out["pillow_raqm_supported"] = features.check_feature("raqm")
+        out["pillow_harfbuzz_feature_supported"] = features.check_feature("harfbuzz")
     except Exception as exc:
         out["pillow_error_type"] = type(exc).__name__
     return out
