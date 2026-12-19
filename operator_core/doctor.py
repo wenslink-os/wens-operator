@@ -7,7 +7,7 @@ from .resources import snapshot
 
 def inspect_dependencies(engine):
     modules = {}
-    for name in ("tkinter","PIL","pyautogui","pywinauto","playwright","vosk","sounddevice"):
+    for name in ("tkinter","PIL","pywinauto","playwright","vosk","sounddevice"):
         try:
             modules[name] = importlib.util.find_spec(name) is not None
         except (ImportError, ValueError):

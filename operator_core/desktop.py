@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .core import OperatorError
+from .windows_input import WindowsInput
 from .native import NativeState, is_calculator, query_calculator
 
 def sha(value: str) -> str:
@@ -206,17 +207,14 @@ class WindowsBackend:
         self.user = ctypes.WinDLL("user32", use_last_error=True)
         self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         self.wt = wt
-        # Set awareness before importing PyAutoGUI to keep capture and input coordinates aligned.
+        # Set awareness before screen capture to keep coordinates aligned.
         configure_dpi()
         try:
-            import pyautogui
             from PIL import ImageGrab
         except ImportError as exc:
             raise OperatorError("Install optional desktop dependencies using install-windows.ps1 -Desktop.") from exc
-        self.pointer = pyautogui
+        self.pointer = WindowsInput(self.user)
         self.grab = ImageGrab.grab
-        self.pointer.FAILSAFE = True
-        self.pointer.PAUSE = 0.1
         self.title, self.tesseract, self.language = title, tesseract, language
         self.user.GetForegroundWindow.restype = wt.HWND
         self.user.GetWindowTextLengthW.argtypes = [wt.HWND]
@@ -421,6 +419,8 @@ class WindowsBackend:
         for index, character in enumerate(text):
             if not same_window(window, self.current(allow_dirty=index>0), allow_dirty=index>0):
                 raise OperatorError("Foreground identity changed; partial input possible.")
+            if hasattr(self, "stop_check"):
+                self.stop_check()
             self.pointer.write(character, interval=0.02)
         if not same_window(window, self.current(allow_dirty=True), allow_dirty=True):
             raise OperatorError("Foreground changed after input; review the result.")

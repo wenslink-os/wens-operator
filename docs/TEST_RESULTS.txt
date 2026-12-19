@@ -1,3 +1,6 @@
+v1.1.2 local verification: 182 tests passed on Linux; 5 new Win32 input mock/ABI tests.
+Bandit raw review gate passed. Notice collection verified using a fixture executable and actual installed Pillow license; Windows frozen build and live input remain pending.
+
 v1.1.1 local verification: 177 unit tests passed on Linux with Pillow 13.0.0.
 Bandit: 10 reviewed low-severity findings; raw report retained; review gate passed.
 Desktop dependency audit on Linux: 0 known vulnerabilities in 10 resolved packages.

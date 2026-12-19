@@ -16,9 +16,11 @@ try {
     $buildId = (Get-Date -Format "yyyyMMdd-HHmmssfff") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
     $setupName = "WENS-Operator-Setup-v$version-$buildId"
     $setup = Join-Path $root "dist\$setupName.exe"
+    & $python -c "import importlib.metadata as m; import sys; names={d.metadata['Name'].lower() for d in m.distributions()}; sys.exit(bool(names & {'pyautogui','mouseinfo'}))"
+    if ($LASTEXITCODE -ne 0) { throw "Use a clean build venv without legacy PyAutoGUI/MouseInfo packages." }
     & $python -m pip install -r requirements-desktop.txt "pyinstaller>=6.11,<7"
     if ($LASTEXITCODE -ne 0) { throw "Build dependencies failed." }
-    & $python -m PyInstaller --noconfirm --clean --windowed --onedir --version-file $versionFile --name WENS-Operator --paths $root --add-data "LICENSE;." --add-data "README.md;." --collect-submodules pywinauto --collect-submodules comtypes --hidden-import pyautogui --hidden-import PIL.ImageGrab packaging/launcher.py
+    & $python -m PyInstaller --noconfirm --clean --windowed --onedir --version-file $versionFile --name WENS-Operator --paths $root --add-data "LICENSE;." --add-data "README.md;." --collect-submodules pywinauto --collect-submodules comtypes --exclude-module pyautogui --exclude-module mouseinfo --hidden-import PIL.ImageGrab packaging/launcher.py
     if ($LASTEXITCODE -ne 0) { throw "Application build failed." }
     $app = Join-Path $root "dist\WENS-Operator\WENS-Operator.exe"
     $report = Join-Path (Split-Path -Parent $app) "self-test.txt"
@@ -32,6 +34,8 @@ try {
     if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "Frozen app smoke test failed." }
     if ((Get-Content $report -Raw) -notlike "PASS:*") { throw "Frozen app smoke report invalid." }
     Remove-Item $report
+    & $python scripts/collect-notices.py "dist/WENS-Operator" "dist/THIRD-PARTY-NOTICES.zip"
+    if ($LASTEXITCODE -ne 0) { throw "Third-party notice collection failed." }
     & $python -c "import shutil; shutil.make_archive('packaging/payload','zip','dist/WENS-Operator')"
     if ($LASTEXITCODE -ne 0) { throw "Payload packaging failed." }
     try {

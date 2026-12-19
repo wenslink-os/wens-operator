@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+- Remove PyAutoGUI/MouseInfo from desktop dependencies and build; use native guarded Win32 input.
+- Include actual third-party notices, a Python build-environment inventory and frozen native-file hashes in the installer payload and as a release sidecar.
+- Keep releases in draft until manual license and signing review.
+
 ## 1.1.1
 - Pin Pillow 13.0.0 to address the reported 42 advisories in Pillow 12.3.0.
 - Preserve the unfiltered Bandit report and require a source-bound, documented review for every finding; reject new or changed findings on main and tagged releases.

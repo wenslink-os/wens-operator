@@ -59,6 +59,7 @@ jobs:
           path: |
             dist/python-build-sbom.json
             dist/build-dependencies.txt
+            dist/THIRD-PARTY-NOTICES.zip
           if-no-files-found: warn
       - name: Prepare release files
         id: prepare
@@ -69,7 +70,7 @@ jobs:
           if ($setup.Count -ne 1) { throw "Expected exactly one installer" }
           $asset = "dist/WENS-Operator-Setup-v$version.exe"
           Copy-Item $setup[0].FullName $asset
-          $items = @($asset, "dist/python-build-sbom.json", "dist/build-dependencies.txt")
+          $items = @($asset, "dist/python-build-sbom.json", "dist/build-dependencies.txt", "dist/THIRD-PARTY-NOTICES.zip")
           $lines = foreach ($item in $items) {
             $hash = (Get-FileHash $item -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $(Split-Path -Leaf $item)"
@@ -89,6 +90,7 @@ jobs:
             dist/SHA256SUMS.txt
             dist/python-build-sbom.json
             dist/build-dependencies.txt
+            dist/THIRD-PARTY-NOTICES.zip
           if-no-files-found: error
   publish-draft:
     needs: build
@@ -110,7 +112,7 @@ jobs:
           $version = $env:GITHUB_REF_NAME
           if ($version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid release tag" }
           $asset = "candidate/WENS-Operator-Setup-$version.exe"
-          $items = @($asset,"candidate/python-build-sbom.json","candidate/build-dependencies.txt")
+          $items = @($asset,"candidate/python-build-sbom.json","candidate/build-dependencies.txt","candidate/THIRD-PARTY-NOTICES.zip")
           $lines = foreach ($item in $items) {
             $hash = (Get-FileHash $item -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $(Split-Path -Leaf $item)"
@@ -119,5 +121,5 @@ jobs:
           if (Compare-Object $expected @($lines)) { throw "Release candidate checksum mismatch" }
           gh attestation verify $asset --repo $env:GH_REPO
           if ($LASTEXITCODE -ne 0) { throw "Provenance verification failed" }
-          gh release create $version $asset "candidate/SHA256SUMS.txt" "candidate/python-build-sbom.json" "candidate/build-dependencies.txt" --repo $env:GH_REPO --draft --verify-tag --title "WENS Operator $version" --generate-notes
+          gh release create $version $asset "candidate/SHA256SUMS.txt" "candidate/python-build-sbom.json" "candidate/build-dependencies.txt" "candidate/THIRD-PARTY-NOTICES.zip" --repo $env:GH_REPO --draft --verify-tag --title "WENS Operator $version" --generate-notes
           if ($LASTEXITCODE -ne 0) { throw "Draft release creation failed" }
