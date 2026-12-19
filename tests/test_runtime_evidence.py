@@ -44,3 +44,32 @@ class RuntimeEvidenceTests(unittest.TestCase):
                 report = MODULE.collect()
             self.assertFalse(report["audit_complete"])
             self.assertTrue(report["unresolved"])
+
+    def test_interpreter_scripts_record_is_hashed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp).resolve()
+            base = prefix / "Lib"
+            scripts = prefix / "Scripts"
+            base.mkdir()
+            scripts.mkdir()
+            target = scripts / "pip.exe"
+            target.write_bytes(b"abc")
+            with patch.object(MODULE.sys, "prefix", str(prefix)):
+                row = MODULE.distribution_native_evidence(target, base, scripts)
+            self.assertEqual(row["path"], "interpreter-scripts/pip.exe")
+            self.assertIn("sha256", row)
+
+    def test_interpreter_scripts_allowlist_does_not_broaden_other_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp).resolve()
+            base = prefix / "Lib"
+            scripts = prefix / "Scripts"
+            base.mkdir()
+            scripts.mkdir()
+            deep = scripts / "sub"
+            deep.mkdir()
+            with patch.object(MODULE.sys, "prefix", str(prefix)):
+                for target in (prefix / "outside.exe", deep / "nested.exe", scripts / "other.dll"):
+                    target.write_bytes(b"abc")
+                    row = MODULE.distribution_native_evidence(target, base, scripts)
+                    self.assertIn("error_type", row)

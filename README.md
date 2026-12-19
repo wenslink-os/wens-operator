@@ -504,3 +504,13 @@ discard negation, conditions, or trailing clauses. Mixed commands still require
 the existing explicit multiline/sequence grammar and review. Draft is preview
 only. No AI model is contacted for recognized deterministic commands.
 See [recognition review](docs/ENGLISH_RECOGNITION_1111.md).
+
+## Next-release native gate candidate
+
+The expanded advisory gate is development-only and does not change the published
+v1.1.11 release. The maintainer's observed SQLite 3.50.4 runtime does not meet
+the new conservative 3.53.2 floor. This is a component finding, not a
+demonstrated WENS exploit. Twelve component queries now require valid advisory
+responses and, for zero results, an active exact-version NVD CPE entry.
+See [native gate expansion](docs/NATIVE_GATE_EXPANSION.md) for audit-only
+instructions, limitations and unresolved external dependencies.

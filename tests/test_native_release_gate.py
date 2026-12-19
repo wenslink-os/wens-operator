@@ -16,6 +16,11 @@ RUNTIME = {
     "gil_enabled": True, "python": "3.14.11", "openssl": "3.5.10",
     "openssl_description": "OpenSSL 3.5.10", "expat": "2.11.0",
     "zlib": "1.3.1", "zlib_ng": "2.2.5", "tcl": "9.0.5",
+    "sqlite": "3.55.0", "sqlite_source_id": "test-source", "sqlite_compile_options": ["ENABLE_FTS5"],
+    "libmpdec": "4.0.0",
+    "pillow_features": {"avif": "1.4.2", "freetype2": "2.14.3", "libjpeg_turbo": "3.2.0",
+                        "jpg_2000": "2.5.4", "libtiff": "4.7.2", "littlecms2": "2.19",
+                        "harfbuzz": "14.5.0", "webp": "1.6.0"},
 }
 
 
@@ -97,7 +102,9 @@ class NativeReleaseGateTests(unittest.TestCase):
         self.assertEqual(gate.nvd_query("openssl", "openssl", "3.5.10", opener)["result"], "matches")
         report = gate.audit_runtime(RUNTIME, query=lambda *args: {"result": "no_indexed_matches"}, pause=lambda _: None)
         self.assertTrue(report["gate_passed"])
-        self.assertIn("Pillow embedded libraries", report["unresolved_external_components"])
+        self.assertFalse(report["audit_complete"])
+        self.assertEqual(len(report["results"]), 12)
+        self.assertTrue(any("Pillow embedded libraries" in item for item in report["unresolved_external_components"]))
 
     def test_nvd_unavailable_blocks(self):
         def query(*args):
@@ -108,5 +115,84 @@ class NativeReleaseGateTests(unittest.TestCase):
 
     def test_native_sbom_external_scope(self):
         report = gate.native_sbom(RUNTIME)
-        self.assertEqual(len(report["components"]), 5)
+        self.assertEqual(len(report["components"]), 15)
         self.assertTrue(all(c["properties"][0]["value"] == "external_not_bundled" for c in report["components"]))
+
+    def test_old_sqlite_fails_even_without_indexed_matches(self):
+        report = gate.audit_runtime(dict(RUNTIME, sqlite="3.50.4"),
+                                    query=lambda *args: {"result": "no_indexed_matches"},
+                                    pause=lambda _: None)
+        self.assertFalse(report["gate_passed"])
+        self.assertFalse(report["sqlite_baseline"]["passed"])
+        self.assertEqual(report["sqlite_baseline"]["source_id"], "test-source")
+
+    def test_missing_pillow_feature_fails_closed(self):
+        info = dict(RUNTIME, pillow_features={})
+        report = gate.audit_runtime(info, query=lambda *args: {"result": "no_indexed_matches"},
+                                    pause=lambda _: None)
+        self.assertFalse(report["gate_passed"])
+        self.assertEqual(sum(r["attempts"] == 0 for r in report["results"]), 8)
+
+    def test_indexed_match_blocks(self):
+        def query(vendor, product, version):
+            return {"result": "matches" if product == "libwebp" else "no_indexed_matches"}
+        self.assertFalse(gate.audit_runtime(RUNTIME, query=query, pause=lambda _: None)["gate_passed"])
+
+    def test_bounded_transport_retry(self):
+        attempts = []
+        def query(*args):
+            attempts.append(args)
+            if len(attempts) == 1:
+                raise TimeoutError("temporary")
+            return {"result": "no_indexed_matches"}
+        report = gate.audit_runtime(RUNTIME, query=query, pause=lambda _: None)
+        self.assertTrue(report["gate_passed"])
+        self.assertEqual(report["results"][0]["attempts"], 2)
+        self.assertEqual(len(attempts), 13)
+
+    def test_missing_or_invalid_sqlite_version_blocks(self):
+        for value in (None, "3.53", "broken"):
+            with self.subTest(value=value):
+                report = gate.audit_runtime(dict(RUNTIME, sqlite=value),
+                                            query=lambda *args: {"result": "no_indexed_matches"},
+                                            pause=lambda _: None)
+                self.assertFalse(report["gate_passed"])
+
+    def test_two_part_cpe_version_preserved(self):
+        def opener(request, timeout):
+            self.assertIn("little_cms%3A2.19%3A", request.full_url)
+            if "/cpes/" in request.full_url:
+                return io.BytesIO(json.dumps({"totalResults": 1, "startIndex": 0,
+                    "products": [{"cpe": {"cpeName": "cpe:2.3:a:littlecms:little_cms:2.19:*:*:*:*:*:*:*",
+                                          "deprecated": False}}]}).encode())
+            return io.BytesIO(json.dumps({"totalResults": 0, "startIndex": 0,
+                                          "vulnerabilities": []}).encode())
+        self.assertEqual(gate.nvd_query("littlecms", "little_cms", "2.19", opener, lambda _: None)["result"],
+                         "no_indexed_matches")
+
+    def test_duplicate_advisory_records_refused(self):
+        def opener(request, timeout):
+            return io.BytesIO(json.dumps({"totalResults": 2, "startIndex": 0,
+                    "vulnerabilities": [{"cve": {"id": "CVE-2026-1234"}}] * 2}).encode())
+        with self.assertRaises(ValueError):
+            gate.nvd_query("sqlite", "sqlite", "3.50.4", opener)
+
+    def test_unindexed_dictionary_cpe_blocks(self):
+        def opener(request, timeout):
+            key = "products" if "/cpes/" in request.full_url else "vulnerabilities"
+            return io.BytesIO(json.dumps({"totalResults": 0, "startIndex": 0, key: []}).encode())
+        row = gate.nvd_query("sqlite", "sqlite", "3.55.0", opener, lambda _: None)
+        self.assertEqual(row["result"], "unindexed_cpe")
+        report = gate.audit_runtime(RUNTIME, query=lambda *args: row, pause=lambda _: None)
+        self.assertFalse(report["gate_passed"])
+
+    def test_deprecated_or_wrong_version_dictionary_cpe_blocks(self):
+        def opener(request, timeout):
+            if "/cpes/" not in request.full_url:
+                return io.BytesIO(json.dumps({"totalResults": 0, "startIndex": 0,
+                                              "vulnerabilities": []}).encode())
+            items = [{"cpe": {"cpeName": "cpe:2.3:a:sqlite:sqlite:3.55.0:*:*:*:*:*:*:*", "deprecated": True}},
+                     {"cpe": {"cpeName": "cpe:2.3:a:sqlite:sqlite:3.55.1:*:*:*:*:*:*:*", "deprecated": False}}]
+            return io.BytesIO(json.dumps({"totalResults": 2, "startIndex": 0, "products": items}).encode())
+        self.assertEqual(gate.nvd_query("sqlite", "sqlite", "3.55.0", opener, lambda _: None)["result"],
+                         "unindexed_cpe")

@@ -1,5 +1,6 @@
 """Read-only local native-runtime evidence. Does not certify or scan for CVEs."""
 import argparse
+from contextlib import closing
 import hashlib
 import importlib.metadata as metadata
 import json
@@ -46,7 +47,24 @@ def file_evidence(path, root):
         return {"path": path.name, "error_type": type(exc).__name__}
 
 
+def distribution_native_evidence(path, base, scripts):
+    # Pip RECORD can legitimately point outside site-packages to venv Scripts.
+    # Only allow direct executable entries in the interpreter's own scripts dir.
+    try:
+        candidate = path.resolve(strict=True)
+        if (candidate.parent == scripts and candidate.suffix.lower() == ".exe"
+                and scripts.is_relative_to(Path(sys.prefix).resolve())):
+            row = file_evidence(candidate, scripts)
+            if "sha256" in row:
+                row["path"] = "interpreter-scripts/" + row["path"]
+            return row
+    except (OSError, ValueError):
+        pass
+    return file_evidence(path, base)
+
+
 def distribution_rows():
+    scripts = Path(sysconfig.get_path("scripts")).resolve()
     roots = {Path(sysconfig.get_path(key)).resolve() for key in ("purelib", "platlib")}
     for dist in sorted(metadata.distributions(path=[str(r) for r in roots]),
                        key=lambda d: (d.metadata.get("Name") or "").lower()):
@@ -58,7 +76,7 @@ def distribution_rows():
         for entry in dist.files or ():
             name = str(entry).replace("\\", "/")
             if Path(name).suffix.lower() in NATIVE:
-                files.append(file_evidence(Path(dist.locate_file(entry)), base))
+                files.append(distribution_native_evidence(Path(dist.locate_file(entry)), base, scripts))
             elif "license" in name.lower() or "notice" in name.lower() or "copying" in name.lower():
                 if ".dist-info/" in name.lower():
                     notices.append(file_evidence(Path(dist.locate_file(entry)), base))
@@ -74,6 +92,9 @@ def observe_runtime():
            "zlib_ng": getattr(zlib, "ZLIBNG_VERSION", None),
            "sqlite": sqlite3.sqlite_version,
            "libmpdec": getattr(decimal, "__libmpdec_version__", None)}
+    with closing(sqlite3.connect(":memory:")) as connection:
+        out["sqlite_source_id"] = connection.execute("select sqlite_source_id()").fetchone()[0]
+        out["sqlite_compile_options"] = [r[0] for r in connection.execute("pragma compile_options")]
     try:
         import tkinter
         out["tcl"] = tkinter.Tcl().eval("info patchlevel")
@@ -106,7 +127,7 @@ def collect(extra=()):
         "python_native_files": [file_evidence(p, base) for p in sorted(candidates)],
         "distributions": list(distribution_rows()), "explicit_external_files": external,
         "unresolved": ["bzip2 exact build", "libffi exact build", "XZ/liblzma exact build",
-                       "Tk exact build", "static and transitive native components",
+                       "Tk exact build", "libtommath exact build", "zstd exact build", "static and transitive native components",
                        "Microsoft runtime provenance", "advisory and redistribution review",
                        "optional external runtime ancestry"],
         "audit_complete": False,
