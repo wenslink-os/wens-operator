@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from .core import OperatorError, canonical, digest, name_ok, WINDOWS_EXTRA_APPS, windows_launch_command
+from .core import OperatorError, canonical, digest, name_ok, WINDOWS_FIXED_APPS, WINDOWS_EXTRA_APPS, windows_launch_command
 from .draft import draft
 from .operations import _path, _read, _write, _validated_recording
 from .workflow import compile_flow, recovery_hint
@@ -115,7 +115,7 @@ def _annotate(engine, proposal):
         for index, step in enumerate(proposal["plan"], 1):
             action = step["action"]
             effects.append({"step": index, "action": action, "effect": EFFECTS[action]})
-            if action=="open_app" and step["app"] in ("paint","workspace",*WINDOWS_EXTRA_APPS):
+            if action=="open_app" and (sys.platform=="win32" or step["app"] in ("paint","workspace",*WINDOWS_EXTRA_APPS)):
                 if sys.platform!="win32":
                     warnings.append({"step":index,"code":"platform_unsupported","message":"This app launch requires Windows."})
                 else:

@@ -1,0 +1,263 @@
+{
+  "version": "1.1.0",
+  "platform": "linux",
+  "repetitions": 5,
+  "passed": 50,
+  "total": 50,
+  "median_ms": 3.538,
+  "p95_ms": 12.002,
+  "python_traced_peak_bytes": 16836456,
+  "scope": "Temporary local filesystem, rule-based tasks and safety assertions only; tracemalloc is not process RSS.",
+  "cases": [
+    {
+      "case": "list",
+      "passed": true,
+      "elapsed_ms": 15.207
+    },
+    {
+      "case": "create",
+      "passed": true,
+      "elapsed_ms": 11.065
+    },
+    {
+      "case": "copy",
+      "passed": true,
+      "elapsed_ms": 9.633
+    },
+    {
+      "case": "find",
+      "passed": true,
+      "elapsed_ms": 6.013
+    },
+    {
+      "case": "search",
+      "passed": true,
+      "elapsed_ms": 2.182
+    },
+    {
+      "case": "check",
+      "passed": true,
+      "elapsed_ms": 7.272
+    },
+    {
+      "case": "no-overwrite",
+      "passed": true,
+      "elapsed_ms": 2.415
+    },
+    {
+      "case": "preview-only",
+      "passed": true,
+      "elapsed_ms": 0.131
+    },
+    {
+      "case": "refuse-traversal",
+      "passed": true,
+      "elapsed_ms": 23.305
+    },
+    {
+      "case": "refuse-shell",
+      "passed": true,
+      "elapsed_ms": 1.519
+    },
+    {
+      "case": "list",
+      "passed": true,
+      "elapsed_ms": 11.795
+    },
+    {
+      "case": "create",
+      "passed": true,
+      "elapsed_ms": 9.956
+    },
+    {
+      "case": "copy",
+      "passed": true,
+      "elapsed_ms": 3.577
+    },
+    {
+      "case": "find",
+      "passed": true,
+      "elapsed_ms": 5.503
+    },
+    {
+      "case": "search",
+      "passed": true,
+      "elapsed_ms": 4.108
+    },
+    {
+      "case": "check",
+      "passed": true,
+      "elapsed_ms": 5.827
+    },
+    {
+      "case": "no-overwrite",
+      "passed": true,
+      "elapsed_ms": 8.231
+    },
+    {
+      "case": "preview-only",
+      "passed": true,
+      "elapsed_ms": 0.302
+    },
+    {
+      "case": "refuse-traversal",
+      "passed": true,
+      "elapsed_ms": 0.528
+    },
+    {
+      "case": "refuse-shell",
+      "passed": true,
+      "elapsed_ms": 2.362
+    },
+    {
+      "case": "list",
+      "passed": true,
+      "elapsed_ms": 12.002
+    },
+    {
+      "case": "create",
+      "passed": true,
+      "elapsed_ms": 9.656
+    },
+    {
+      "case": "copy",
+      "passed": true,
+      "elapsed_ms": 9.026
+    },
+    {
+      "case": "find",
+      "passed": true,
+      "elapsed_ms": 2.913
+    },
+    {
+      "case": "search",
+      "passed": true,
+      "elapsed_ms": 2.108
+    },
+    {
+      "case": "check",
+      "passed": true,
+      "elapsed_ms": 5.019
+    },
+    {
+      "case": "no-overwrite",
+      "passed": true,
+      "elapsed_ms": 7.905
+    },
+    {
+      "case": "preview-only",
+      "passed": true,
+      "elapsed_ms": 0.242
+    },
+    {
+      "case": "refuse-traversal",
+      "passed": true,
+      "elapsed_ms": 0.286
+    },
+    {
+      "case": "refuse-shell",
+      "passed": true,
+      "elapsed_ms": 2.817
+    },
+    {
+      "case": "list",
+      "passed": true,
+      "elapsed_ms": 6.128
+    },
+    {
+      "case": "create",
+      "passed": true,
+      "elapsed_ms": 3.499
+    },
+    {
+      "case": "copy",
+      "passed": true,
+      "elapsed_ms": 4.61
+    },
+    {
+      "case": "find",
+      "passed": true,
+      "elapsed_ms": 3.135
+    },
+    {
+      "case": "search",
+      "passed": true,
+      "elapsed_ms": 1.809
+    },
+    {
+      "case": "check",
+      "passed": true,
+      "elapsed_ms": 4.084
+    },
+    {
+      "case": "no-overwrite",
+      "passed": true,
+      "elapsed_ms": 1.227
+    },
+    {
+      "case": "preview-only",
+      "passed": true,
+      "elapsed_ms": 0.187
+    },
+    {
+      "case": "refuse-traversal",
+      "passed": true,
+      "elapsed_ms": 0.258
+    },
+    {
+      "case": "refuse-shell",
+      "passed": true,
+      "elapsed_ms": 0.317
+    },
+    {
+      "case": "list",
+      "passed": true,
+      "elapsed_ms": 2.557
+    },
+    {
+      "case": "create",
+      "passed": true,
+      "elapsed_ms": 4.076
+    },
+    {
+      "case": "copy",
+      "passed": true,
+      "elapsed_ms": 5.526
+    },
+    {
+      "case": "find",
+      "passed": true,
+      "elapsed_ms": 3.5
+    },
+    {
+      "case": "search",
+      "passed": true,
+      "elapsed_ms": 4.091
+    },
+    {
+      "case": "check",
+      "passed": true,
+      "elapsed_ms": 2.48
+    },
+    {
+      "case": "no-overwrite",
+      "passed": true,
+      "elapsed_ms": 17.767
+    },
+    {
+      "case": "preview-only",
+      "passed": true,
+      "elapsed_ms": 1.536
+    },
+    {
+      "case": "refuse-traversal",
+      "passed": true,
+      "elapsed_ms": 1.231
+    },
+    {
+      "case": "refuse-shell",
+      "passed": true,
+      "elapsed_ms": 0.388
+    }
+  ]
+}

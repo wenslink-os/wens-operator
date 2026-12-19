@@ -26,6 +26,7 @@ WINDOWS_EXTRA_APPS = {
     "system information": "msinfo32.exe",
     "task manager": "Taskmgr.exe",
 }
+WINDOWS_FIXED_APPS = {"editor":"notepad.exe", "calculator":"calc.exe", **WINDOWS_EXTRA_APPS}
 ALLOWED_APPS = frozenset(("editor","calculator","paint","workspace", *WINDOWS_EXTRA_APPS))
 
 
@@ -42,8 +43,10 @@ def validate(plan):
             raise OperatorError('Note must be text of at most 64 KiB.')
         if a == 'open_url':
             url = item['url']
-            if not isinstance(url,str) or len(url)>2048 or any(c.isspace() or ord(c)<32 for c in url): raise OperatorError('Invalid URL.')
-            try: p = urlsplit(url)
+            if not isinstance(url,str) or len(url)>2048 or '\\' in url or any(c.isspace() or ord(c)<32 for c in url): raise OperatorError('Invalid URL.')
+            try:
+                p = urlsplit(url)
+                _ = p.port
             except ValueError as e: raise OperatorError('Invalid URL.') from e
             if p.scheme != 'https' or not p.hostname or p.username or p.password: raise OperatorError('Only HTTPS URLs without credentials are allowed.')
         if a == 'open_app' and (type(item['app']) is not str or item['app'] not in ALLOWED_APPS): raise OperatorError('Application is not allowlisted.')
@@ -77,8 +80,8 @@ def windows_launch_command(app, system, workspace):
     system = Path(system)
     if not system.is_absolute():
         raise OperatorError("Windows application launch: invalid SystemRoot.")
-    if app in WINDOWS_EXTRA_APPS:
-        target=system / "System32" / WINDOWS_EXTRA_APPS[app]
+    if app in WINDOWS_FIXED_APPS:
+        target=system / "System32" / WINDOWS_FIXED_APPS[app]
         if not target.is_file():
             raise OperatorError("Windows application launch: fixed executable missing.")
         return [str(target)], "fixed_system_executable"
@@ -167,7 +170,7 @@ class Engine:
             commands={'win32':{'editor':['notepad.exe'],'calculator':['calc.exe']},'darwin':{'editor':['open','-a','TextEdit'],'calculator':['open','-a','Calculator']},'linux':{'editor':['xdg-open',str(self.files)],'calculator':['gnome-calculator']}}
             cmd=commands.get(sys.platform,{}).get(item['app'])
             method = "executable"
-            if sys.platform=='win32' and item['app'] in ('paint','workspace',*WINDOWS_EXTRA_APPS):
+            if sys.platform=='win32':
                 system=Path(os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows")
                 cmd, method=windows_launch_command(item['app'],system,self.files)
             if not cmd: raise OperatorError('Unsupported desktop or app.')
@@ -176,7 +179,10 @@ class Engine:
                 cmd=next(([x] for x in ('gedit','kate','mousepad','xed') if shutil.which(x)),None)
                 if cmd is None: raise OperatorError('No supported editor installed.')
             try:
-                subprocess.Popen(cmd,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                options={"shell":False,"stdin":subprocess.DEVNULL,"stdout":subprocess.DEVNULL,"stderr":subprocess.DEVNULL}
+                if sys.platform=="win32":
+                    options["cwd"]=str(Path(cmd[0]).parent)
+                subprocess.Popen(cmd,**options)
             except FileNotFoundError as exc:
                 raise OperatorError(f"Application launch: {item['app']} target missing ({method}).") from exc
             except PermissionError as exc:

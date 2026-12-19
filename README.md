@@ -1,4 +1,4 @@
-# WENS Operator v1.0.0
+# WENS Operator v1.1.0
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -93,7 +93,7 @@ From a Windows checkout with an existing virtual environment:
 
 This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup-v<version>-<build-id>.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\1.0.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\1.1.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 
@@ -362,3 +362,12 @@ After target-machine quality checks and a clean CI run, create a matching tag
 smoke-tests the Windows installer and creates a draft GitHub Release with the
 installer and its SHA-256 checksum. Review the draft before public publication.
 The installer remains unsigned. No auto-update service is provided.
+
+
+## v1.1.0 security and release evidence
+
+- [Security review](docs/SECURITY_AUDIT_110.md) identifies findings, tests and open gates.
+- [Code signing policy](docs/CODE_SIGNING.md) explains unsigned status and external provider requirements.
+- [International comparison](docs/COMPETITOR_BENCHMARK_110.md) distinguishes reference measurements from untested competitor results.
+- Tagged release builds now require a dependency audit and verify provenance before creating a draft. The Python build dependency SBOM is not a full packaged-binary inventory.
+- Windows executable metadata, checksum and Authenticode verification support are prepared; trusted Authenticode signing requires provider approval.

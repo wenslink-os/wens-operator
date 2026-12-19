@@ -1,3 +1,7 @@
+v1.1.0 local verification: python -m unittest discover -s tests -q
+176 tests passed on Linux, including four new security regression tests.
+Windows build, live vulnerability scans, trusted signing and comparative runtime measurements remain pending.
+
 v1.0.0 local verification: python -m unittest discover -s tests -q
 172 tests passed on Linux. Managed process tests simulate runtime responses.
 Windows installation, live managed server and GPU tests remain pending.

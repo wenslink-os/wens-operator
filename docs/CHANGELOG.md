@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+- Harden Windows application resolution, external runtime environment and browser final URL evidence.
+- Pin GitHub action versions, separate release write privileges, add audit gate, Python dependency SBOM and build provenance.
+- Add consistent PE metadata, release verification script, signing readiness policy and reference benchmark.
+- Independent audit, Windows target validation, live CI audit and trusted Authenticode signing remain open.
+
 ## 1.0.0
 - Add explicitly owned authenticated loopback model server lifecycle and CPU/low-RAM/GPU-requested profiles.
 - Add fixed Windows Character Map, System Information and Task Manager launches.

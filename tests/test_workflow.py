@@ -91,7 +91,7 @@ class Workflows(unittest.TestCase):
         self.assertFalse(self.engine.path("a").exists())
 
     def test_multi_app_dispatch(self):
-        with patch("operator_core.core.subprocess.Popen"), patch("operator_core.core.sys.platform","win32"), patch(
+        with patch("operator_core.core.subprocess.Popen"), patch("operator_core.core.windows_launch_command",return_value=([r"C:\Windows\System32\notepad.exe"],"fixed_system_executable")), patch("operator_core.core.sys.platform","win32"), patch(
                 "operator_core.core.webbrowser.open",return_value=True):
             result=run_flow(self.engine,"open editor\nopen https://example.org/\nlist files",approved=True)
         self.assertEqual(result["status"],"dispatched")

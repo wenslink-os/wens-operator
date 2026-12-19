@@ -151,8 +151,8 @@ def check_page(page, url, phrase, stop):
     guard(stop)
     reply = page.goto(url, wait_until="domcontentloaded", timeout=12000)
     guard(stop)
-    if not reply or not reply.ok or urlsplit(page.url).scheme != "https":
-        raise OperatorError("HTTPS navigation failed.")
+    if not reply or not reply.ok or page.url != url or urlsplit(page.url).scheme != "https":
+        raise OperatorError("HTTPS navigation failed or redirected from the approved URL.")
     content = page.locator("body").inner_text(timeout=3000)
     guard(stop)
     if " ".join(phrase.casefold().split()) not in " ".join(content.casefold().split()):
@@ -185,8 +185,8 @@ def browse(url, phrase, stop, form=None, inspect=False):
                     guard(stop)
                     response=page.goto(url,wait_until="domcontentloaded",timeout=12000)
                     guard(stop)
-                    if not response or not response.ok or urlsplit(page.url).scheme!="https":
-                        raise OperatorError("Page failed to load.")
+                    if not response or not response.ok or page.url!=url or urlsplit(page.url).scheme!="https":
+                        raise OperatorError("Page failed to load or redirected from the approved URL.")
                     return "verified",{"title":page.title()[:200],"links":page.locator("a[href]").count(),
                                        "final_url_sha256":sha(page.url),"http_status":response.status}
                 if form is not None:

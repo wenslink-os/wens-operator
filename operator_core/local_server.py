@@ -61,6 +61,22 @@ def _request(port, path, key=None, data=None):
         return json.loads(raw)
 
 
+# The external process is trusted, not sandboxed. Avoid passing unrelated API
+# credentials through ambient environment variables and use a minimal PATH.
+def runtime_environment(exe, key):
+    allowed={"SYSTEMROOT","WINDIR","SYSTEMDRIVE","TEMP","TMP","TMPDIR",
+             "USERPROFILE","LOCALAPPDATA","APPDATA","PROGRAMDATA","HOME",
+             "LANG","LC_ALL","COMSPEC","NUMBER_OF_PROCESSORS"}
+    env={k:v for k,v in os.environ.items() if k.upper() in allowed}
+    if sys.platform=="win32":
+        base=Path(os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows")
+        env["PATH"]=os.pathsep.join((str(exe.parent),str(base/"System32"),str(base)))
+    else:
+        env["PATH"]=os.pathsep.join((str(exe.parent),"/usr/bin","/bin"))
+    env["LLAMA_API_KEY"]=key
+    return env
+
+
 def _launch(args, exe, env):
     options=dict(cwd=str(exe.parent), env=env, shell=False,
                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -101,9 +117,7 @@ class ManagedServer:
         exe, gguf, profile, minimum = configuration(executable, model, mode)
         port, key = _port(), secrets.token_urlsafe(32)
         # Keep credentials out of command line, receipts and persisted settings.
-        env = {k:v for k,v in os.environ.items()
-               if not k.upper().startswith(("LLAMA_", "GGML_"))}
-        env["LLAMA_API_KEY"] = key
+        env = runtime_environment(exe,key)
         args = [str(exe), "-m", str(gguf), "--host", "127.0.0.1", "--port", str(port),
                 "--alias", "local", "-c", str(profile["context"]), "-t", str(profile["threads"]),
                 "-ngl", str(profile["gpu_layers"]), "--parallel", "1"]
