@@ -1,2 +1,2 @@
 """WENS Operator: a local, evidence-first automation engine."""
-__version__ = '0.8.1'
+__version__ = '0.9.0'

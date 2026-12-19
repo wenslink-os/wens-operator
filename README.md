@@ -1,4 +1,4 @@
-# WENS Operator v0.8.1
+# WENS Operator v0.9.0
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -93,7 +93,7 @@ From a Windows checkout with an existing virtual environment:
 
 This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup-v<version>-<build-id>.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.8.1`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.9.0`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 
@@ -249,3 +249,50 @@ Existing OCR Calculator workflow, Notepad OCR input, approval and receipt format
 ## v0.8.1: Global Edition
 
 English is the default interface and documentation language. Optional legacy command aliases and speech extensions are isolated from the English parser; see [Language support](docs/LANGUAGE_SUPPORT.md). Unicode document contents, existing workflows and workspace receipts are preserved. This is a presentation and compatibility release, not a claim of full multilingual UI automation or verified compatibility with every operating system.
+
+## v0.9.0: Reasoning and explicit task memory
+
+The **Draft** button and `plan` CLI use deterministic commands first, followed by
+bounded explicit sequences (for example, `open calculator then calculate 8*9 then list files`),
+an exact remembered alias and finally an explicitly configured local model. The
+planner lists each action's effect, flags known file conflicts and returns a plan
+hash. A preview is not an execution permission, and preflight observations may become
+stale.
+
+Use a completed receipt-bound recording to remember a personal task phrase:
+
+```powershell
+python -m operator_core flow "list files" --apply
+python -m operator_core recordings
+python -m operator_core memory remember "daily inventory" test01 --apply
+python -m operator_core plan "daily inventory"
+python -m operator_core memory list
+python -m operator_core memory forget "daily inventory" --apply
+python -m operator_core diagnose
+```
+
+The example assumes a recording named `test01` already exists. Create one using
+the recording instructions above or the Tools menu. Memory aliases match exactly
+after trimming surrounding whitespace; alias hashes and recording bindings persist
+locally, not the raw request. A hash is not encryption and common phrases can be
+guessed. Never store secrets in requests or recordings. Forgetting an alias does
+not delete its recording or receipts. Memory cannot shadow a recognized rule and
+does not send receipts or recordings to a model. Workflows still need fresh approval.
+
+For free, optional local inference, use a separately installed, trusted,
+OpenAI-compatible loopback model server:
+
+```powershell
+python -m operator_core plan "show me an inventory of my workspace" --local-port 8080 --model local
+```
+
+Use the model name and port configured by that server. No model is bundled and no
+paid key or remote API is required. Rules and memory work without a model.
+The Tools menu also exposes task memory management and diagnosis of the last
+recorded run. Diagnosis reports receipt statuses and conservative recovery
+guidance; it cannot infer missing receipts, prove current desktop state or
+automatically retry an action.
+
+The receipt chain and memory checksums detect inconsistencies, but they are not
+signatures and cannot protect against an attacker who can rewrite the entire
+local store. Windows GUI and installer checks are required on the target machine.

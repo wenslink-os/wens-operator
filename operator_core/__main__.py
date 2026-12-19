@@ -19,6 +19,18 @@ def main():
     draft.add_argument('request')
     draft.add_argument('--local-port',type=int)
     draft.add_argument('--model',default='local')
+    plan=sub.add_parser('plan',help='Preview a task with memory and effect warnings')
+    plan.add_argument('request'); plan.add_argument('--local-port',type=int)
+    plan.add_argument('--model',default='local')
+    memo=sub.add_parser('memory',help='Manage explicit task aliases')
+    memsub=memo.add_subparsers(dest='operation',required=True)
+    rem=memsub.add_parser('remember'); rem.add_argument('request'); rem.add_argument('recording')
+    rem.add_argument('--apply',action='store_true')
+    memsub.add_parser('list')
+    forget=memsub.add_parser('forget'); forget.add_argument('request')
+    forget.add_argument('--apply',action='store_true')
+    diagnosis=sub.add_parser('diagnose',help='Explain recorded outcomes without retrying')
+    diagnosis.add_argument('--run')
     audit=sub.add_parser('audit',help='Verify receipt chain and recorded workspace file hashes')
     audit.add_argument('--run')
     runs=sub.add_parser('runs',help='List summaries of persistent workflow receipts')
@@ -116,6 +128,20 @@ def main():
         elif args.mode=='draft':
             from .draft import draft
             result=draft(args.request,args.local_port,args.model)
+        elif args.mode=='plan':
+            from .reasoning import plan_request
+            result=plan_request(engine,args.request,args.local_port,args.model)
+        elif args.mode=='memory':
+            from .reasoning import remember, memories, forget
+            if args.operation=='remember':
+                result=remember(engine,args.request,args.recording,approved=args.apply)
+            elif args.operation=='forget':
+                result=forget(engine,args.request,approved=args.apply)
+            else:
+                result=memories(engine)
+        elif args.mode=='diagnose':
+            from .reasoning import diagnose
+            result=diagnose(engine,args.run)
         elif args.mode=='runs':
             from .memory import recent_runs
             result={'status':'observed','runs':recent_runs(engine,args.limit)}

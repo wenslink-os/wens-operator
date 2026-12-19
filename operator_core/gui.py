@@ -108,6 +108,10 @@ class Dashboard:
         for title, command in (
             ("Record last complete workflow", self.record_last),
             ("Load a recording", self.load_recording),
+            ("Remember task alias", self.remember_task),
+            ("List task memory", self.list_task_memory),
+            ("Forget task alias", self.forget_task),
+            ("Diagnose last run", self.diagnose_last),
             ("Schedule reviewed workflow", self.schedule_reviewed),
             ("List schedules", self.schedule_list),
             ("Run one due job", self.schedule_due),
@@ -257,7 +261,7 @@ class Dashboard:
                 else:
                     self.replace(value["draft"])
                     self.preview()
-                    self.show("Draft route: "+value["route"]+" · Review before approval.",True)
+                    self.show_draft_details(value)
             elif "receipt_chain" in value or ("receipts" not in value and "transcript" not in value):
                 self.state.set(value["status"].replace("_"," ").title())
                 self.show(json.dumps(value,ensure_ascii=False,indent=2))
@@ -283,12 +287,12 @@ class Dashboard:
         self.root.after(75,self.poll)
 
     def make_draft(self):
-        from .draft import draft
+        from .reasoning import plan_request
         from .core import OperatorError
         self.invalidate()
         text=self.source()
         try:
-            value=draft(text)
+            value=plan_request(self.engine,text)
         except OperatorError:
             port=simpledialog.askinteger("Optional local AI","Rules did not match. Enter the port of your trusted local model server, or cancel.",minvalue=1,maxvalue=65535)
             if port is None:
@@ -297,11 +301,48 @@ class Dashboard:
             model=simpledialog.askstring("Local AI model","Model name used by your local server:",initialvalue="local")
             if model is None:
                 return
-            self.start(lambda:draft(text,port,model),"Generating local draft")
+            self.start(lambda:plan_request(self.engine,text,port,model),"Generating local draft")
         else:
             self.replace(value["draft"])
             self.preview()
-            self.show("Draft route: rules · Review before approval.",True)
+            self.show_draft_details(value)
+
+    def show_draft_details(self,value):
+        self.show("Draft route: "+value["route"]+" · Review before approval.",True)
+        for effect in value.get("effects",[]):
+            self.show(f'Step {effect["step"]}: {effect["effect"]}',True)
+        for warning in value.get("warnings",[]):
+            self.show(f'Warning (step {warning["step"]}): {warning["message"]}',True)
+
+    def remember_task(self):
+        from .reasoning import remember
+        from .operations import recordings
+        try:
+            names=recordings(self.engine)
+            if not names:
+                return self.show("Record a completed workflow first.")
+            name=simpledialog.askstring("Task memory","Recording name:\n"+", ".join(names[:30]))
+            if not name:
+                return
+            request=simpledialog.askstring("Task memory","Exact request alias (do not enter secrets):")
+            if request and messagebox.askyesno("Task memory","Remember this alias for future previews?"):
+                self.start(lambda:remember(self.engine,request,name,approved=True),"Saving task memory")
+        except Exception as exc:
+            messagebox.showerror("Task memory",str(exc))
+
+    def list_task_memory(self):
+        from .reasoning import memories
+        self.start(lambda:memories(self.engine),"Reading task memory")
+
+    def forget_task(self):
+        from .reasoning import forget
+        request=simpledialog.askstring("Task memory","Exact request alias to forget:")
+        if request and messagebox.askyesno("Task memory","Remove this alias? Recording and receipts remain."):
+            self.start(lambda:forget(self.engine,request,approved=True),"Forgetting task alias")
+
+    def diagnose_last(self):
+        from .reasoning import diagnose
+        self.start(lambda:diagnose(self.engine),"Diagnosing receipts")
 
     def record_last(self):
         from .operations import record_flow

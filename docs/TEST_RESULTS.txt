@@ -1,3 +1,7 @@
+v0.9.0 local verification: python -m unittest discover -s tests -q
+158 tests passed on Linux; Windows GUI, installer and live local model not tested here.
+
+Previous recorded test output:
 test_browser_dispatch_is_not_verified (test_core.CoreTests.test_browser_dispatch_is_not_verified) ... ok
 test_chain_tamper (test_core.CoreTests.test_chain_tamper) ... ok
 test_changed_file_rollback_refused (test_core.CoreTests.test_changed_file_rollback_refused) ... ok

@@ -92,14 +92,19 @@ def record_flow(engine, name, source, run, *, approved=False):
     return {"status": "recorded", "name": name.lower(), "run": run}
 
 
+def _validated_recording(engine, name):
+    """Caller must hold the workspace lock."""
+    item = _read(_path(engine, "record", name))
+    source, plan = _source(item)
+    rows = _run_matches(engine.history(), source, plan, item.get("run"))
+    if item.get("receipt_hashes") != [r["hash"] for r in rows]:
+        raise OperatorError("Recording receipt binding mismatch.")
+    return item
+
+
 def recording_source(engine, name):
     with engine.lock():
-        item = _read(_path(engine, "record", name))
-        source, plan = _source(item)
-        rows = _run_matches(engine.history(), source, plan, item.get("run"))
-        if item.get("receipt_hashes") != [r["hash"] for r in rows]:
-            raise OperatorError("Recording receipt binding mismatch.")
-    return source
+        return _validated_recording(engine, name)["source"]
 
 
 def recordings(engine):

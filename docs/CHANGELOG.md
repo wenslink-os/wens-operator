@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+- Add exact receipt-bound task memory, explicit remember/forget and preview-only recall.
+- Add deterministic sequences, effect labels and file dependency preflight warnings.
+- Add local model fallback without sending memory or history, and receipt-based recovery diagnosis without automatic retry.
+- Add dashboard Tools controls and CLI commands.
+
 ## 0.8.1
 - English-first Global Edition presentation and documentation.
 - Isolate optional legacy Assamese aliases from the English command parser; preserve Unicode content and previous workflows.
