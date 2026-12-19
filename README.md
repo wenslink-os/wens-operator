@@ -1,4 +1,4 @@
-# WENS Operator v1.1.6
+# WENS Operator v1.1.7
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
@@ -399,3 +399,16 @@ The native focus guard reads the actual foreground input queue with GetGUIThread
 ## v1.1.6 build dependency remediation
 
 The failed 1.1.5 tagged build audited the entire Windows build environment and reported vulnerabilities in its old pip. The Windows build and scanner environments now bootstrap a pinned pip 26.3.1 wheel with SHA-256 verification before installing dependencies. The normal Windows CI packaging job now runs the same resolved-dependency audit as the release job; a failed audit blocks release and preserves its evidence. The audited build environment is not modified by the audit script, and pip remains in the audit scope. See [the remediation record](docs/BUILD_SECURITY_116.md).
+
+## v1.1.7 native notice evidence
+
+The notice collector filters incidental source code and bytecode, preserves the
+original notice bytes and records local source-file hash matches, PE version
+metadata and component hints for bundled native binaries. It verifies the
+embedded app notice files and native hashes against the installer payload and
+adds a separate installer-layer native inventory to the release ZIP. Version-bound
+upstream references are included only when the observed build-runtime version
+matches. Missing references, unmatched binaries, embedded library obligations
+and Microsoft redistribution rights remain manual release-review items. See
+[the native notice review](docs/NATIVE_LICENSE_REVIEW_117.md). This does not
+establish legal clearance, native vulnerability coverage or Authenticode signing.

@@ -1,0 +1,4 @@
+# Preserve original upstream bytes, including whitespace, across Windows checkouts.
+docs/native-licenses/*.txt -text -diff
+docs/native-licenses/*.rst -text -diff
+docs/native-licenses/sources.json -text

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.7
+- Collect text notices only; preserve original bytes and component source paths.
+- Map app and installer native files to local source hashes, PE metadata and version-bound upstream references; retain unresolved rights and component review flags.
+- Verify embedded app notice and native hashes against the installer payload. Public release remains subject to manual review.
+
 ## 1.1.6
 - Pin build and scanner pip bootstrap to a verified wheel digest; fail if the installed version differs.
 - Audit resolved Windows build dependencies in normal CI before uploading its installer artifact, in addition to the tagged-release audit.

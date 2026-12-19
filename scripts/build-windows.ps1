@@ -52,6 +52,8 @@ try {
             throw "PE product metadata validation failed."
         }
     }
+    & $python scripts/collect-notices.py "dist/WENS-Operator" "dist/THIRD-PARTY-NOTICES.zip" --installer $setup
+    if ($LASTEXITCODE -ne 0) { throw "Installer native inventory failed." }
     Get-FileHash -LiteralPath $setup -Algorithm SHA256
     Write-Host "Installer: $setup"
 } finally {

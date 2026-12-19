@@ -1,0 +1,51 @@
+[
+  {
+    "name": "CPython-doc-license-3.12.10.rst",
+    "component": "CPython",
+    "version": "3.12.10",
+    "url": "https://raw.githubusercontent.com/python/cpython/v3.12.10/Doc/license.rst",
+    "sha256": "341832873fd316a37927e79385093fbbfd40a467428480835fe435a80cadf4e5"
+  },
+  {
+    "name": "OpenSSL-LICENSE-3.0.16.txt",
+    "component": "OpenSSL",
+    "version": "3.0.16",
+    "url": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.0.16/LICENSE.txt",
+    "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+  },
+  {
+    "name": "bzip2-LICENSE-1.0.8.txt",
+    "component": "bzip2",
+    "version": "1.0.8",
+    "url": "https://raw.githubusercontent.com/python/cpython-source-deps/bzip2-1.0.8/LICENSE",
+    "sha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3"
+  },
+  {
+    "name": "xz-COPYING-5.2.5.txt",
+    "component": "XZ Utils",
+    "version": "5.2.5",
+    "url": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING",
+    "sha256": "bcb02973ef6e87ea73d331b3a80df7748407f17efdb784b61b47e0e610d3bb5c"
+  },
+  {
+    "name": "xz-COPYING.LGPLv2.1-5.2.5.txt",
+    "component": "XZ Utils",
+    "version": "5.2.5",
+    "url": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING.LGPLv2.1",
+    "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+  },
+  {
+    "name": "xz-COPYING.GPLv2-5.2.5.txt",
+    "component": "XZ Utils",
+    "version": "5.2.5",
+    "url": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING.GPLv2",
+    "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+  },
+  {
+    "name": "xz-COPYING.GPLv3-5.2.5.txt",
+    "component": "XZ Utils",
+    "version": "5.2.5",
+    "url": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING.GPLv3",
+    "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+  }
+]
