@@ -2,6 +2,7 @@ from __future__ import annotations
 import hashlib, json, os, re, subprocess, sys, time, uuid, webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
+from .locales import command_alias
 
 class OperatorError(Exception):
     pass
@@ -41,21 +42,21 @@ def validate(plan):
     return plan
 
 def parse_command(command):
-    command = command.strip()
+    command = command_alias(command.strip())
     if command.startswith('['):
         try: return validate(json.loads(command))
         except json.JSONDecodeError as e: raise OperatorError(f'Invalid JSON: {e.msg}') from e
-    if command.casefold() in ('list files','ফাইল দেখুৱাওক'): return [{'action':'list_files'}]
-    m = re.fullmatch(r'(?:note|টোকা)\s+(\S+)\s*:\s*([\s\S]*)',command,re.I)
+    if command.casefold() == 'list files': return [{'action':'list_files'}]
+    m = re.fullmatch(r'note\s+(\S+)\s*:\s*([\s\S]*)',command,re.I)
     if m: return validate([{'action':'write_note','name':m[1],'text':m[2]}])
-    m = re.fullmatch(r'(?:check|পৰীক্ষা)\s+(\S+)',command,re.I)
+    m = re.fullmatch(r'check\s+(\S+)',command,re.I)
     if m: return validate([{'action':'check_file','name':m[1]}])
-    m = re.fullmatch(r'(?:open|খোলক)\s+(https://\S+)',command,re.I)
+    m = re.fullmatch(r'open\s+(https://\S+)',command,re.I)
     if m: return validate([{'action':'open_url','url':m[1]}])
-    if command.casefold() in ('open editor','সম্পাদক খোলক'): return [{'action':'open_app','app':'editor'}]
-    if command.casefold() in ('open calculator','গণকযন্ত্ৰ খোলক'): return [{'action':'open_app','app':'calculator'}]
-    if command.casefold() in ('open paint','পেইণ্ট খোলক'): return [{'action':'open_app','app':'paint'}]
-    if command.casefold() in ('open workspace','কৰ্মক্ষেত্ৰ খোলক'): return [{'action':'open_app','app':'workspace'}]
+    if command.casefold() == 'open editor': return [{'action':'open_app','app':'editor'}]
+    if command.casefold() == 'open calculator': return [{'action':'open_app','app':'calculator'}]
+    if command.casefold() == 'open paint': return [{'action':'open_app','app':'paint'}]
+    if command.casefold() == 'open workspace': return [{'action':'open_app','app':'workspace'}]
     raise OperatorError('Unsupported command. Use note, check, list files, open https://, open editor, or a JSON plan.')
 
 PAINT_APP_ID = "Microsoft.Paint_8wekyb3d8bbwe!App"

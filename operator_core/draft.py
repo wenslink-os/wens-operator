@@ -5,6 +5,7 @@ import urllib.request
 from .core import OperatorError
 from .planner import NoRedirect
 from .workflow import compile_flow
+from .locales import draft_alias
 
 SYSTEM = """Return only a JSON array of 1 to 20 single-line commands. Supported commands:
 open calculator
@@ -14,6 +15,10 @@ open workspace
 calculate 8*9
 list files
 list apps
+list installed apps
+inspect ui "Calculator"
+verify ui {"window":"Calculator","id":"num7Button","type":"Button"}
+semantic calculate 8*9
 verify app calculator
 note demo.txt: text
 check demo.txt
@@ -35,10 +40,12 @@ def _rule(text):
     aliases = {
         "show my files":"list files", "show workspace files":"list files",
         "show running applications":"list apps", "which apps are open":"list apps",
-        "মোৰ ফাইলসমূহ দেখুৱাওক":"list files", "খোলা এপসমূহ দেখুৱাওক":"list apps",
         "open notepad":"open editor", "launch calculator":"open calculator",
     }
     exact=aliases.get(text.casefold().rstrip("?"))
+    translated=draft_alias(text.casefold().rstrip("?"))
+    if translated!=text.casefold().rstrip("?"):
+        return translated
     if exact:
         return exact
     m=re.fullmatch(r"(?:please )?open (?:the )?calculator and calculate (.+)",text,re.I)

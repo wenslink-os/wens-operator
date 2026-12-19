@@ -18,19 +18,19 @@ class Workflows(unittest.TestCase):
 
     def test_assamese_preview(self):
         with patch("operator_core.workflow.WindowsBackend") as backend:
-            result=run_flow(self.engine, "গণকযন্ত্ৰ খোলক\nহিচাপ কৰক ৭ যোগ ৫\nফাইল দেখুৱাওক")
+            result=run_flow(self.engine, "\u0997\u09a3\u0995\u09af\u09a8\u09cd\u09a4\u09cd\u09f0 \u0996\u09cb\u09b2\u0995\n\u09b9\u09bf\u099a\u09be\u09aa \u0995\u09f0\u0995 \u09ed \u09af\u09cb\u0997 \u09eb\n\u09ab\u09be\u0987\u09b2 \u09a6\u09c7\u0996\u09c1\u09f1\u09be\u0993\u0995")
             self.assertEqual(result["plan"][1]["plan"]["answer"],"12")
             backend.assert_not_called()
             self.assertEqual(self.engine.history(),[])
 
     def test_approved_files(self):
         output=[]
-        result=run_flow(self.engine,"টোকা demo.txt: নমস্কাৰ\nপৰীক্ষা demo.txt\nlist files",
+        result=run_flow(self.engine,"\u099f\u09cb\u0995\u09be demo.txt: \u09a8\u09ae\u09b8\u09cd\u0995\u09be\u09f0\n\u09aa\u09f0\u09c0\u0995\u09cd\u09b7\u09be demo.txt\nlist files",
                         approved=True,emit=output.append)
         self.assertEqual(result["status"],"verified")
-        self.assertEqual(self.engine.path("demo.txt").read_text(encoding="utf-8"),"নমস্কাৰ")
+        self.assertEqual(self.engine.path("demo.txt").read_text(encoding="utf-8"),"\u09a8\u09ae\u09b8\u09cd\u0995\u09be\u09f0")
         self.assertEqual(len(self.engine.history()),3)
-        self.assertNotIn("নমস্কাৰ",str(output)+str(self.engine.history()))
+        self.assertNotIn("\u09a8\u09ae\u09b8\u09cd\u0995\u09be\u09f0",str(output)+str(self.engine.history()))
 
     def test_json_compatibility(self):
         self.assertEqual(compile_flow('[{"action":"list_files"}]'),[{"action":"list_files"}])
@@ -115,7 +115,7 @@ class Workflows(unittest.TestCase):
         self.assertFalse(self.engine.path("a").exists())
 
     def test_browser_command(self):
-        cmd="পৃষ্ঠা পৰীক্ষা কৰক https://example.org/ Example Domain"
+        cmd="\u09aa\u09c3\u09b7\u09cd\u09a0\u09be \u09aa\u09f0\u09c0\u0995\u09cd\u09b7\u09be \u0995\u09f0\u0995 https://example.org/ Example Domain"
         with patch("operator_core.workflow.browse",return_value=("verified",{})) as browser:
             run_flow(self.engine,cmd)
             browser.assert_not_called()

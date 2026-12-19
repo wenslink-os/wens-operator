@@ -96,7 +96,7 @@ class NewFeatures(unittest.TestCase):
         page.get_by_label.assert_not_called()
 
     def test_assamese_words(self):
-        self.assertEqual(plan_task(normalize("সাত যোগ পাঁচ।"))["answer"],"12")
+        self.assertEqual(plan_task(normalize("\u09b8\u09be\u09a4 \u09af\u09cb\u0997 \u09aa\u09be\u0981\u099a\u0964"))["answer"],"12")
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(OperatorError):
                 assamese_preview(d)

@@ -9,10 +9,11 @@ from fractions import Fraction
 from .core import OperatorError
 from .desktop import WindowsBackend, input_allowed, sha
 from .native import is_calculator
+from .locales import arithmetic_alias
 
 DIGITS = "zero one two three four five six seven eight nine".split()
 OPERATORS = {"plus": "+", "minus": "-", "times": "*", "multiplied by": "*",
-             "divided by": "/", "যোগ": "+", "বিয়োগ": "-", "পূৰণ": "*", "হৰণ": "/"}
+             "divided by": "/"}
 GRAMMAR = DIGITS + ["calculate", "what is", "plus", "minus", "times", "divided by",
                     "open calculator", "open editor", "list files", "[unk]"]
 
@@ -21,8 +22,8 @@ def plan_task(command):
     if len(command) > 160:
         raise OperatorError("Command too long.")
     text = " ".join(command.casefold().split()).removesuffix("?")
-    text = text.translate(str.maketrans("০১২৩৪৫৬৭৮৯×÷−", "0123456789*/-"))
-    text = re.sub(r"^(?:calculate|what is|compute|হিচাপ কৰক) ", "", text)
+    text = arithmetic_alias(text).translate(str.maketrans("×÷−", "*/-"))
+    text = re.sub(r"^(?:calculate|what is|compute) ", "", text)
     for word, symbol in OPERATORS.items():
         text = text.replace(" " + word + " ", symbol)
     for i, word in enumerate(DIGITS):

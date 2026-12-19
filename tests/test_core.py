@@ -11,7 +11,7 @@ class CoreTests(unittest.TestCase):
         result=self.engine.execute(parse_command('note hello.txt: hello'))
         self.assertEqual(result['status'],'preview'); self.assertFalse((self.engine.files/'hello.txt').exists())
     def test_note_verify_and_check(self):
-        r=self.run_action('টোকা assam.txt: অসমীয়া'); self.assertEqual(r['status'],'verified')
+        r=self.run_action('\u099f\u09cb\u0995\u09be assam.txt: \u0985\u09b8\u09ae\u09c0\u09af\u09bc\u09be'); self.assertEqual(r['status'],'verified')
         c=self.run_action('check assam.txt'); self.assertEqual(c['receipts'][0]['evidence']['sha256'],r['receipts'][0]['evidence']['sha256'])
     def test_no_overwrite(self):
         self.run_action('note a.txt: first'); self.assertEqual(self.run_action('note a.txt: second')['status'],'failed'); self.assertEqual((self.engine.files/'a.txt').read_text(),'first')

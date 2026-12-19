@@ -9,7 +9,9 @@ from urllib.parse import urlsplit
 from .core import OperatorError, name_ok, parse_command, validate, canonical, digest
 from .desktop import WindowsBackend, sha, window_key
 from .tasks import perform_task, plan_task, target, screen
-from .inventory import visible_apps
+from .inventory import visible_apps, installed_apps
+from .locales import command_alias
+from .semantic import KINDS, inspect_ui, semantic_calculate
 from .filesearch import search
 from .audit import verify_receipts
 
@@ -21,18 +23,36 @@ def compile_flow(text):
         return parse_command(text)
     actions = []
     for n, raw in enumerate(text.splitlines(), 1):
-        line = raw.strip()
+        line = command_alias(raw.strip())
         if not line:
             continue
         try:
-            match = re.fullmatch(r"(?:verify page|পৃষ্ঠা পৰীক্ষা কৰক) (\S+) (.+)", line, re.I)
-            copy = re.fullmatch(r"(?:copy file|ফাইল কপি কৰক) (\S+) (\S+)",line,re.I)
+            match = re.fullmatch(r"verify page (\S+) (.+)", line, re.I)
+            copy = re.fullmatch(r"copy file (\S+) (\S+)",line,re.I)
             form = re.fullmatch(r"fill form (\S+) (.+)",line,re.I)
             multi = re.fullmatch(r"fill fields (\S+) (.+)",line,re.I)
-            find = re.fullmatch(r"(?:find files|ফাইল বিচাৰক) (\S+)",line,re.I)
-            search_text = re.fullmatch(r"(?:search text|লিখনী বিচাৰক) (.+)",line,re.I)
+            find = re.fullmatch(r"find files (\S+)",line,re.I)
+            search_text = re.fullmatch(r"search text (.+)",line,re.I)
             inspect = re.fullmatch(r"inspect page (\S+)",line,re.I)
-            if line.casefold() in ("list apps","খোলা এপসমূহ দেখুৱাওক"):
+            if line.casefold()=="list installed apps":
+                actions.append({"action":"list_installed_apps"})
+            elif line.casefold().startswith("inspect ui "):
+                title=json.loads(line[len("inspect ui "):])
+                if type(title) is not str or not title.strip() or len(title)>512 or not title.isprintable():
+                    raise OperatorError("Use a quoted exact foreground window title.")
+                actions.append({"action":"inspect_ui","window":title})
+            elif line.casefold().startswith("verify ui "):
+                selector=json.loads(line[len("verify ui "):])
+                if (type(selector) is not dict or set(selector)!={"window","id","type"}
+                        or any(type(v) is not str or not v.strip() or not v.isprintable()
+                               for v in selector.values())
+                        or len(selector["window"])>512 or len(selector["id"])>160
+                        or selector["type"] not in KINDS):
+                    raise OperatorError('Provide window, id and type strings for an exact UI control.')
+                actions.append({"action":"verify_ui",**selector})
+            elif line.casefold().startswith("semantic calculate "):
+                actions.append({"action":"semantic_calculate","plan":plan_task(line[len("semantic "):])})
+            elif line.casefold()=="list apps":
                 actions.append({"action":"list_apps"})
             elif line.casefold()=="verify app calculator":
                 actions.append({"action":"verify_calculator"})
@@ -271,6 +291,21 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
                 guard(stop)
                 if action == "calculate":
                     status, evidence = calculate(item["plan"], stop, emit, delay)
+                elif action == "semantic_calculate":
+                    status,evidence=semantic_calculate(item["plan"],stop,emit,delay)
+                elif action == "inspect_ui":
+                    status,evidence="verified",inspect_ui(item["window"],stop,emit,delay)
+                elif action == "verify_ui":
+                    status,evidence="verified",inspect_ui(item["window"],stop,emit,delay,
+                        expected={"id":item["id"],"type":item["type"]})
+                elif action == "list_installed_apps":
+                    catalog=installed_apps()
+                    guard(stop)
+                    for app in catalog["applications"]:
+                        emit(json.dumps(app,ensure_ascii=False))
+                    status,evidence="verified",{"count":len(catalog["applications"]),
+                        "inventory_sha256":digest(canonical(catalog["applications"])),
+                        "truncated":catalog["truncated"],"scope":catalog["scope"]}
                 elif action == "verify_page":
                     status, evidence = browse(item["url"], item["phrase"], stop)
                 elif action in ("fill_form","fill_fields"):
@@ -292,7 +327,7 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
             except Stopped as exc:
                 status, evidence = "stopped", {"reason":str(exc)}
             except Exception as exc:
-                status = "uncertain" if action in ("open_app","open_url","write_note","calculate","copy_file","fill_form","fill_fields") else "failed"
+                status = "uncertain" if action in ("open_app","open_url","write_note","calculate","semantic_calculate","copy_file","fill_form","fill_fields") else "failed"
                 evidence = {"reason":str(exc) if isinstance(exc, OperatorError) else type(exc).__name__}
             evidence = {**evidence, **binding}
             if status not in ("verified", "dispatched"):

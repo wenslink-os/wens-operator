@@ -16,6 +16,9 @@ BG, INK, MUTED, BLUE = "#f1f5f9", "#12253b", "#48627b", "#1359cd"
 
 def describe(item):
     kind = item["action"]
+    if kind == "semantic_calculate":
+        plan=item["plan"]
+        return f'Native Calculator (clears current display)   {plan["expression"]} = {plan["answer"]}'
     if kind == "calculate":
         plan = item["plan"]
         return f'Calculator   {plan["expression"]} = {plan["answer"]}   (focus and clear Calculator before input)'
@@ -66,7 +69,7 @@ class Dashboard:
         right = tk.Frame(body,bg="white",padx=16,pady=14)
         right.grid(row=0,column=1,sticky="nsew",padx=(8,0))
         self.label(left,"Workflow",15,INK,True).pack(anchor="w")
-        self.label(left,"One command per line · English or Assamese",10,MUTED).pack(anchor="w",pady=(4,10))
+        self.label(left,"One command per line",10,MUTED).pack(anchor="w",pady=(4,10))
         self.editor = self.textbox(left,7)
         self.editor.insert("1.0","list files")
         self.editor.edit_modified(False)
@@ -90,7 +93,7 @@ class Dashboard:
         ttk.Entry(row,textvariable=self.model,width=16).pack(side="left",expand=True,fill="x")
         self.button(row,"Model folder",self.folder).pack(side="left",padx=(6,0))
         row = self.row(left)
-        ttk.Combobox(row,textvariable=self.speech,values=("English","Assamese"),state="readonly",width=9).pack(side="left",padx=(0,6))
+        ttk.Combobox(row,textvariable=self.speech,values=("English","Assamese"),state="readonly",width=10).pack(side="left",padx=(0,6))
         self.label(row,"Mic ID",10,MUTED).pack(side="left")
         ttk.Entry(row,textvariable=self.device,width=5).pack(side="left",padx=8)
         self.button(row,"Listen 5s",self.listen,BLUE).pack(side="left")

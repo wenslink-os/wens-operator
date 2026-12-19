@@ -4,12 +4,11 @@ from .core import OperatorError, parse_command
 from .voice import read_wav, microphone, audio_stats
 from .tasks import plan_task
 
-NUMBERS={"শূন্য":"0","এক":"1","দুই":"2","তিনি":"3","চাৰি":"4","পাঁচ":"5",
-         "ছয়":"6","ছয়":"6","সাত":"7","আঠ":"8","ন":"9","নয়":"9","নয়":"9"}
+from .locale_as import NUMBER_WORDS as NUMBERS
 
 
 def normalize(text):
-    text=" ".join(text.strip().rstrip("।.!?").split())
+    text=" ".join(text.strip().rstrip("\u0964.!?").split())
     return " ".join(NUMBERS.get(word,word) for word in text.split())
 
 

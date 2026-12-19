@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.1
+- English-first Global Edition presentation and documentation.
+- Isolate optional legacy Assamese aliases from the English command parser; preserve Unicode content and previous workflows.
+- Retain v0.8.0 semantic discovery and verified native Calculator functionality.
+
+## 0.8.0
+- Add current-user Start menu app discovery with bounded output and receipt digest.
+- Add foreground UI Automation control inventory and exact enabled-selector verification.
+- Add native Calculator InvokePattern workflow with authenticated identity and display verification; no OCR or pointer dispatch.
+- Other application semantic inputs remain read-only in this release.
+
 ## 0.7.1
 - Fix Windows Paint launch using the fixed Store AppID when the legacy executable is absent.
 - Preflight the Explorer executable and workspace directory; report launch-specific diagnostics.

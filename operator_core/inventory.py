@@ -53,3 +53,41 @@ def visible_apps():
     if not user.EnumWindows(visit,0):
         raise OperatorError("Window enumeration failed.")
     return {"applications":sorted(set(results),key=str.casefold),"visible_windows":len(results),"truncated":truncated}
+
+
+def installed_apps():
+    """Current-user Start menu catalog, not a complete software inventory."""
+    import json
+    import os
+    from pathlib import Path
+    import subprocess
+    if sys.platform != "win32":
+        raise OperatorError("Installed app discovery requires Windows.")
+    root = Path(os.environ.get("SystemRoot") or r"C:\Windows")
+    binary = root / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    if not root.is_absolute() or not binary.is_file():
+        raise OperatorError("Windows PowerShell executable missing.")
+    # Fixed script, no user input or arbitrary command execution. UTF-8 output.
+    script = ("$ErrorActionPreference='Stop';"
+              "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);"
+              "@(Get-StartApps | Select-Object -First 501 Name,AppID) | ConvertTo-Json -Compress")
+    try:
+        result = subprocess.run([str(binary), "-NoProfile", "-NonInteractive", "-Command", script],
+                                capture_output=True, timeout=25, check=True, shell=False,
+                                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        if len(result.stdout)>2*1024*1024:
+            raise OperatorError("Application inventory exceeded its output limit.")
+        raw = json.loads(result.stdout.decode("utf-8-sig")) if result.stdout.strip() else []
+        if isinstance(raw,dict):
+            raw=[raw]
+        if not isinstance(raw,list):
+            raise ValueError("Invalid app data.")
+        rows=[]
+        for item in raw[:500]:
+            if not isinstance(item,dict) or not all(isinstance(item.get(k),str) for k in ("Name","AppID")):
+                raise ValueError("Invalid app data.")
+            rows.append({k.lower():"".join(c for c in item[k][:512] if c.isprintable()) for k in ("Name","AppID")})
+        return {"applications":sorted(rows,key=lambda r:(r["name"].casefold(),r["appid"])),
+                "truncated":len(raw)>500,"scope":"current-user Start menu apps"}
+    except (OSError,subprocess.SubprocessError,ValueError,UnicodeError) as exc:
+        raise OperatorError("Installed app discovery failed or timed out.") from exc

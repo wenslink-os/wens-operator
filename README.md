@@ -1,6 +1,6 @@
-# WENS Operator v0.7.1
+# WENS Operator v0.8.1
 
-An independent, MIT-licensed, evidence-first local automation prototype by WENSLink Private Limited. Version 0.6 adds natural-language workflow drafts, visible-app inventory, file search, multi-field browser checks and receipt-based auditing. It is still a prototype, not a universal desktop agent or proven Jiwa replacement.
+An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
 ## Quick start
 
@@ -28,14 +28,6 @@ calculate seven plus five
 list files
 ```
 
-Assamese equivalent:
-
-```text
-গণকযন্ত্ৰ খোলক
-হিচাপ কৰক ৭ যোগ ৫
-ফাইল দেখুৱাওক
-```
-
 The CLI accepts one quoted command per argument. Add `--apply` only after reviewing the preview.
 
 ```sh
@@ -46,13 +38,13 @@ python -m operator_core flow "note demo.txt: Hello" "check demo.txt" --apply
 - Workflows accept up to 20 actions. The whole plan is parsed before execution. A failed or uncertain step stops the rest. A successful app or default-browser launch only confirms dispatch. A workflow containing a dispatch reports dispatched unless stopped or an error occurs.
 - **Stop** or Esc while the dashboard has focus requests cancellation between operations and before Calculator clicks. Move the pointer to a primary-screen corner for PyAutoGUI failsafe when Calculator is focused. Pending actions stop at checkpoints. An OS action already sent, OCR, loading a model or a browser request can finish. Stop does not undo earlier actions or close other apps. Review receipts before any rerun.
 - **Save as** deliberately saves editor text in plain text under the workspace as `flow-NAME.txt`. Use simple ASCII names. Existing names are never overwritten. Do not save credentials or sensitive text. Loading a saved flow previews it and requires fresh approval. Removing its file when idle deletes the saved workflow.
-- **Offline voice** uses the extracted English Vosk model folder and optional microphone index. Choose **Listen 5s**, wait for the prompt and say "seven plus five" or "list files". A recognized command replaces the editor after confirmation and needs approval. No audio is saved by the dashboard. Select Assamese and a compatible local multilingual Whisper model to use the optional Assamese speech path (see below). Microphone quality and recognition vary.
-- Browser verification is optional. Install with `python -m pip install -r requirements-browser.txt` then `python -m playwright install chromium --only-shell`. Try `verify page https://example.org/ Example Domain` or `পৃষ্ঠা পৰীক্ষা কৰক https://example.org/ Example Domain`. This uses a fresh headless Chromium page with scripts disabled, reads body text and checks a case-insensitive phrase. Only use trusted public pages. Requests may follow redirects. The browser does not share your signed-in session. Dynamic sites may fail. This is a text check, not verification of a transaction. The separate `open https://...` action uses your default browser.
+- **Offline voice** uses the extracted English Vosk model folder and optional microphone index. Choose **Listen 5s**, wait for the prompt and say "seven plus five" or "list files". A recognized command replaces the editor after confirmation and needs approval. No audio is saved by the dashboard. Optional language extensions are described in [Language support](docs/LANGUAGE_SUPPORT.md). Microphone quality and recognition vary.
+- Browser verification is optional. Install with `python -m pip install -r requirements-browser.txt` then `python -m playwright install chromium --only-shell`. Try `verify page https://example.org/ Example Domain`. This uses a fresh headless Chromium page with scripts disabled, reads body text and checks a case-insensitive phrase. Only use trusted public pages. Requests may follow redirects. The browser does not share your signed-in session. Dynamic sites may fail. This is a text check, not verification of a transaction. The separate `open https://...` action uses your default browser.
 - Optional local checks on a graphical desktop: `python -m unittest discover -s tests -p smoke_dashboard.py -v` and `python -m unittest discover -s tests -p smoke_browser.py -v`. The browser test uses an intercepted fixture. These checks are separate from the default unit tests.
 
 ## Version 0.6 workflow planning and verification
 
-Use **Draft** in the dashboard to convert supported natural-language aliases into an editable workflow. For example, enter `open the calculator and calculate eight times nine`, click Draft, review the two proposed actions, then approve. Typed Assamese commands continue to work. An unsupported request can optionally be passed to a trusted local model server. Only the user-entered request and bounded command instructions are sent. No receipt history or file contents are attached. Model output is validated and never executes from Draft.
+Use **Draft** in the dashboard to convert supported natural-language aliases into an editable workflow. For example, enter `open the calculator and calculate eight times nine`, click Draft, review the two proposed actions, then approve. An unsupported request can optionally be passed to a trusted local model server. Only the user-entered request and bounded command instructions are sent. No receipt history or file contents are attached. Model output is validated and never executes from Draft.
 
 ```powershell
 .\.venv\Scripts\python.exe -m operator_core draft "show my files"
@@ -87,20 +79,9 @@ Runs are grouped from persistent local receipts. Reopening saved workflows or us
 ## Version 0.5 additions
 
 - Calculator workflow preparation tries only one visible, non-minimized authenticated Calculator. It may move the window inside the primary screen, focus it and **clear the current calculation**. Review this before approval. A denied focus request requires user focus. No input is sent to an ambiguous window. Once any input is dispatched, no automatic replay occurs. The standalone `task` CLI still uses manual preparation.
-- Workspace-only copying: `copy file demo.txt demo-copy.txt` (Assamese: `ফাইল কপি কৰক demo.txt demo-copy.txt`). Maximum 16 MiB. Destination must not exist. User files outside the workspace are not managed.
+- Workspace-only copying: `copy file demo.txt demo-copy.txt`. Maximum 16 MiB. Destination must not exist. User files outside the workspace are not managed.
 - Find related saved workflows ranks existing explicitly saved workflow names by overlapping words. Suggestions do not execute automatically.
 - Temporary form checks: `fill form https://example.org/ {"label":"Name","value":"Demo"}`. Use an authorized page with a static labeled text field. The exact final URL must match. Scripts are disabled and networking is blocked before filling. The browser verifies the value and closes the temporary session. No submit, login, payment or persistent browser session. Do not enter secrets. The example site above illustrates syntax, not an actual form endpoint.
-
-### Assamese speech (optional, source installation)
-
-Use a downloaded multilingual CTranslate2 Whisper model with `model.bin`, `config.json` and `tokenizer.json`. A multilingual base or small model is preferable to an English-only model. Install `requirements-assamese.txt` in the existing Python 3.12 virtual environment. The model runs locally on CPU with int8, and recognition quality is hardware/model dependent. No model is bundled. Select the Assamese option in the dashboard or run:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-assamese.txt
-.\.venv\Scripts\python.exe -m operator_core voice --speech-language as --model-dir "G:\Models\whisper-multilingual" --device 1 --seconds 5
-```
-
-Try "সাত যোগ পাঁচ". A matching transcription provides a preview only. The number-word mapping covers zero through nine. Other speech may need typed corrections. The Assamese path is experimental and has not been tested against real speech.
 
 ### Windows executable and installer
 
@@ -112,7 +93,7 @@ From a Windows checkout with an existing virtual environment:
 
 This builds and smoke-tests the frozen GUI, then packages an unsigned per-user setup executable at `dist\WENS-Operator-Setup-v<version>-<build-id>.exe`. The build script also runs in the Windows CI packaging job and uploads a downloadable artifact when successful.
 
-The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.7.1`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
+The default build covers the core/local desktop features. Tesseract remains an external installation. Optional browser and voice features are best used through the Python source environment, where their packages, engines and models can be installed separately. The setup refuses an existing version directory. It installs under `%LOCALAPPDATA%\WENSLink\WENS Operator\0.8.1`; to remove, close the app and remove that version folder. User workspace and receipts remain separately under the home directory. There is no code signing certificate or auto-update service. Verify the artifact source and SHA-256 before using it.
 
 ## Calculator tasks (CLI)
 
@@ -120,12 +101,11 @@ Preview on any platform. To apply on Windows, install desktop dependencies as de
 
 ```sh
 python -m operator_core task "calculate seven plus five"
-python -m operator_core task "হিচাপ কৰক ৭ যোগ ৫"
 python -m operator_core task "7+5" --delay 15 --apply
 python -m operator_core history
 ```
 
-Use two unsigned integers from 0 through 999 with +, -, * or /. Division must terminate within six places. English digit words and plus, minus, times and divided by are supported. Typed Assamese digits and যোগ, বিয়োগ, পূৰণ, হৰণ also work. Use an English Calculator display and decimal point. Unsupported formats can stop the task.
+Use two unsigned integers from 0 through 999 with +, -, * or /. Division must terminate within six places. English digit words and plus, minus, times and divided by are supported. Use an English Calculator display and decimal point. Unsupported formats can stop the task.
 
 Before input the runner requires zero and checks all needed controls. Zero alone cannot rule out a pending calculation. Each click requires two matching UIA positions and the original window identity. A moved control can settle before dispatch. For each step the runner checks CalculatorResults and compares recognized numeric OCR tokens within that display when available. Missing OCR tokens permit UIA alone. OCR conflicts stop execution. An unchanged display marks a step dispatched. Only a new expected final display counts as verified. For example 1*5 can return uncertain because the display already read 5 before equals. A verified result does not establish every intermediate operator was accepted. Inspect the display after interruption. Earlier clicks are retained. No automatic replay or undo. Chained receipts include step statuses and hashes. Short expressions may be guessed from their hashes.
 
@@ -134,7 +114,6 @@ With a compatible dynamic-grammar English Vosk model, add `--commands` to the vo
 ## Supported commands
 
 - `note name.txt: text`, `check name.txt`, `list files`
-- `টোকা name.txt: লিখনী`, `পৰীক্ষা name.txt`, `ফাইল দেখুৱাওক`
 - `open https://example.com`, `open editor`, `open calculator` (native dispatch, not proof of completion)
 - A strict JSON array with up to 20 allowlisted actions. Example: `[{"action":"write_note","name":"hello.txt","text":"Hello"},{"action":"check_file","name":"hello.txt"}]`.
 - `rollback RUN_ID --apply`: remove files created in that run only when all still match the verified digests; refuses modified files. Not a general undo system.
@@ -192,7 +171,7 @@ Obtain a compatible local model from the [Vosk model catalog](https://alphacephe
 .\.venv\Scripts\python.exe -m operator_core voice --model-dir "G:\Models\vosk-model-small-en-us-0.15" --seconds 5
 ```
 
-For prerecorded audio, add `--wav path-to-16k-mono-16bit.wav` instead of microphone recording. Wait for the explicit recording prompt before speaking. The result includes peak, RMS, and recorded duration for diagnosis, without storing audio. Use `--device INDEX` to choose a microphone (list devices with `python -m sounddevice`). The transcript is parsed into a preview only; it never triggers input. The microphone is explicitly activated for at most 15 seconds. Assamese speech recognition depends on a compatible model and is not validated. Assamese text commands remain supported. Live speech recognition has not been tested here.
+For prerecorded audio, add `--wav path-to-16k-mono-16bit.wav` instead of microphone recording. Wait for the explicit recording prompt before speaking. The result includes peak, RMS, and recorded duration for diagnosis, without storing audio. Use `--device INDEX` to choose a microphone (list devices with `python -m sounddevice`). The transcript is parsed into a preview only; it never triggers input. The microphone is explicitly activated for at most 15 seconds. Optional language support is documented separately. Live speech recognition has not been tested here.
 
 The dashboard supports reviewed workflows and offline voice input. Standalone desktop inspect, click and type commands remain CLI-based.
 
@@ -247,3 +226,26 @@ Windows-only `open paint` and `open workspace` dispatch allowlisted apps without
 Paint dispatch uses the legacy executable if present, otherwise the fixed Microsoft Paint AppID through the system Explorer. Workspace dispatch uses the system Explorer and checks the workspace directory first. A successful dispatch receipt records the launch method, not confirmation of the app's visible window. Missing executables and access-denied errors produce specific diagnostics. No shell execution, arbitrary AppIDs or automatic retries are introduced. Windows Store Paint must already be installed. Windows physical launch testing is still required.
 
 The installer builder uses a versioned unique filename for each build to avoid overwriting a running or locked older installer. CI uploads its matching versioned executable. Previous installers and installations are not removed.
+
+## v0.8.0: native UI discovery and Calculator
+
+Windows-only commands for the dashboard and CLI:
+
+- `list installed apps`: read the current user's Start menu name and AppID catalog using a fixed, noninteractive Windows query, limited to 500 entries. It is not a complete software inventory. Only catalog count and digest are persisted; names and IDs appear in live local output.
+- `inspect ui "Calculator"`: focus the exact named window before the countdown ends, entirely on the primary screen. Enumerate up to 300 UI Automation nodes, to depth 12; show visible process-owned control types, IDs and enabled state. Control values, labels and document text are not queried. IDs can nonetheless contain sensitive provider data; do not share logs without review.
+- `verify ui {"window":"Calculator","id":"num7Button","type":"Button"}`: verify the presence of one exact enabled control; fail closed if the inspected tree is truncated. No click or modification.
+- `semantic calculate 8*9`: explicitly clears one authenticated Calculator, then resolves native button IDs and invokes them directly with UI Automation. Recheck foreground identity and native display before and after actions. No OCR or mouse click is used for this new route. Identical displays are not considered proof of an action; an unchanged final result is uncertain. No automatic retries after input.
+
+Example approved workflow:
+```text
+list installed apps
+open calculator
+semantic calculate 8*9
+list files
+```
+
+Existing OCR Calculator workflow, Notepad OCR input, approval and receipt formats remain supported. Native input in this release is limited to the authenticated Calculator; discovery and verification of other apps are read-only. UI Automation availability depends on the application provider and desktop session. Node and polling bounds are not a guaranteed timeout for a hung native provider. The current-user catalog is never used to launch arbitrary applications. No additional model, GPU or cloud service is required. All new native functionality needs physical Windows validation.
+
+## v0.8.1: Global Edition
+
+English is the default interface and documentation language. Optional legacy command aliases and speech extensions are isolated from the English parser; see [Language support](docs/LANGUAGE_SUPPORT.md). Unicode document contents, existing workflows and workspace receipts are preserved. This is a presentation and compatibility release, not a claim of full multilingual UI automation or verified compatibility with every operating system.

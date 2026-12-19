@@ -34,7 +34,7 @@ def simulate(observations, command="7+5"):
 
 class TaskTests(unittest.TestCase):
     def test_examples(self):
-        for cmd, answer in [("what is seven plus five?", "12"), ("হিচাপ কৰক ৭ যোগ ৫", "12"),
+        for cmd, answer in [("what is seven plus five?", "12"), ("\u09b9\u09bf\u099a\u09be\u09aa \u0995\u09f0\u0995 \u09ed \u09af\u09cb\u0997 \u09eb", "12"),
                             ("3 minus 8", "-5"), ("999 × 999", "998001"),
                             ("one divided by eight", "0.125"), ("0/5", "0")]:
             self.assertEqual(plan_task(cmd)["answer"], answer)
