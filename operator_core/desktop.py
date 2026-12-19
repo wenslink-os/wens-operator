@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .core import OperatorError
@@ -65,6 +65,20 @@ class Frame:
     words: tuple[Word, ...]
     native: NativeState = NativeState()
     focus: tuple[int, int, int] | None = None
+    typing_png: bytes | None = field(default=None, repr=False, compare=False)
+
+
+def caret_like_delta(before: bytes, after: bytes) -> bool:
+    """Recognize only a small vertical pixel delta; do not mask any pixels."""
+    from PIL import Image, ImageChops
+    with Image.open(io.BytesIO(before)) as old, Image.open(io.BytesIO(after)) as new:
+        if old.size != new.size or old.mode != new.mode or old.width * old.height > 12_000_000:
+            return False
+        # ImageGrab returns RGB on Windows. Refuse modes with ambiguous alpha.
+        if old.mode != "RGB":
+            return False
+        box = ImageChops.difference(old, new).getbbox()
+    return bool(box and 1 <= box[2]-box[0] <= 3 and 8 <= box[3]-box[1] <= 64)
 
 def parse_tsv(tsv: str, confidence: float = 60) -> tuple[Word, ...]:
     result = []
@@ -441,32 +455,58 @@ class WindowsBackend:
             raise OperatorError("Foreground changed during OCR.")
         if typing and self.keyboard_focus(window) != focus:
             raise OperatorError("Keyboard focus changed during OCR.")
-        return Frame(window, hashlib.sha256(png).hexdigest(), words, native, focus)
+        return Frame(window, hashlib.sha256(png).hexdigest(), words, native, focus, png if typing else None)
 
-    def confirm_typing(self, frame: Frame, sleep=time.sleep) -> int:
-        """Use rapid exact-hash samples rather than another slow OCR per sample.
+    def _typing_checkpoint(self, frame: Frame):
+        if hasattr(self, "stop_check"):
+            self.stop_check()
+        if self.current() != frame.window or self.keyboard_focus(frame.window) != frame.focus:
+            raise OperatorError("Window or keyboard focus changed before typing.")
 
-        Two consecutive samples must match the OCR-checked frame byte for byte.
-        A blinking caret can return to its original state; no pixels are masked.
+    def confirm_typing(self, frame: Frame, sleep=time.sleep) -> tuple[Frame, int, bool]:
+        """Require two fresh exact snapshots of an OCR-checked state.
+
+        For Notepad, one persistent caret-like vertical delta can be reviewed
+        by OCR and then confirmed again. All other changes remain unapproved.
         """
         if frame.focus is None:
             raise OperatorError("Keyboard focus was not recorded.")
-        matched = 0
-        deadline = time.monotonic() + 3.0
-        for sample in range(1, 21):
-            if time.monotonic() >= deadline:
+        approved = {frame.digest: frame}
+        refreshed = False
+        samples = 0
+        for phase in range(2):
+            deadline = time.monotonic() + 3.0
+            previous = None
+            for _ in range(20):
+                if time.monotonic() >= deadline:
+                    break
+                self._typing_checkpoint(frame)
+                png = self.capture_png(frame.window)
+                self._typing_checkpoint(frame)
+                samples += 1
+                digest = hashlib.sha256(png).hexdigest()
+                if digest == previous and time.monotonic() < deadline:
+                    if digest in approved:
+                        return approved[digest], samples, refreshed
+                    if (not refreshed and frame.window.executable == "notepad.exe"
+                            and frame.typing_png is not None
+                            and caret_like_delta(frame.typing_png, png)):
+                        # Re-read the exact alternate frame; reject text/box
+                        # changes and recheck identity after potentially slow OCR.
+                        words = ocr_png(png, self.tesseract, self.language)
+                        self._typing_checkpoint(frame)
+                        if words != frame.words:
+                            raise OperatorError("Visible OCR content changed; typing cancelled.")
+                        approved[digest] = replace(frame, digest=digest, words=words, typing_png=png)
+                        refreshed = True
+                        break
+                previous = digest
+                sleep(0.075)
+            else:
                 break
-            if hasattr(self, "stop_check"):
-                self.stop_check()
-            if self.current() != frame.window or self.keyboard_focus(frame.window) != frame.focus:
-                raise OperatorError("Window or keyboard focus changed before typing.")
-            digest = hashlib.sha256(self.capture_png(frame.window)).hexdigest()
-            if self.current() != frame.window or self.keyboard_focus(frame.window) != frame.focus:
-                raise OperatorError("Window or keyboard focus changed during capture.")
-            matched = matched + 1 if digest == frame.digest else 0
-            if matched >= 2 and time.monotonic() < deadline:
-                return sample
-            sleep(0.075)
+            # Only a single re-review may start a second sampling phase.
+            if not refreshed or phase:
+                break
         raise OperatorError("Target unstable; action cancelled before dispatch.")
 
     def click(self, window: Window, x: int, y: int):
@@ -533,8 +573,13 @@ class DesktopOperator:
         # Bounded re-observation before dispatch. Never retry a dispatched input.
         recovered = 0
         stability_samples = None
+        stability_refreshed = False
+        baseline_digest = first.digest
         if action == "type" and isinstance(self.backend, WindowsBackend):
-            stability_samples = self.backend.confirm_typing(first, sleep=self.sleep)
+            first, stability_samples, stability_refreshed = self.backend.confirm_typing(first, sleep=self.sleep)
+            require_baseline(first, expected)
+            if expected and expected_proof(first, expected):
+                raise OperatorError("Expected label appeared before input; action cancelled.")
         else:
             for _ in range(2):
                 second = self.backend.observe()
@@ -558,7 +603,8 @@ class DesktopOperator:
                     "before_sha256": first.digest, "reobservations": recovered, "locator": locator,
                     "executable": first.window.executable, "hosted_package": first.window.hosted_package}
         if stability_samples is not None:
-            evidence.update(stability_samples=stability_samples, keyboard_focus_guard="matched")
+            evidence.update(stability_samples=stability_samples, keyboard_focus_guard="matched",
+                            stability_refreshed=stability_refreshed, baseline_sha256=baseline_digest)
         try:
             if action == "click":
                 left, top, right, bottom = box

@@ -24,7 +24,7 @@ def setup_backend(captures):
 class TypingStabilityTests(unittest.TestCase):
     def test_blink_exact_snapshot_returns(self):
         backend = setup_backend([b"blink", BASE, b"blink", BASE, BASE])
-        self.assertEqual(backend.confirm_typing(Frame(WINDOW, HASH, (), focus=FOCUS), sleep=lambda _: None), 5)
+        self.assertEqual(backend.confirm_typing(Frame(WINDOW, HASH, (), focus=FOCUS), sleep=lambda _: None)[1], 5)
 
     def test_alternating_never_accepted(self):
         backend = setup_backend([BASE, b"blink"] * 10)

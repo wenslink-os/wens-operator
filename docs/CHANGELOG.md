@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+- Address the reported stable second Notepad frame by allowing one narrowly scoped caret-like rebaseline with identical OCR words/boxes, unchanged focus, and two fresh exact confirmations.
+- Record original and confirmed screenshot hashes and whether a re-review occurred; no raw PNG is persisted and no input is retried.
+
 ## 1.1.3
 - Native typing now verifies the keyboard focus HWND/thread/process and rejects active menus or capture.
 - Rapid, bounded exact-PNG hash confirmation tolerates a returning blink phase without masking pixels or accepting different content.
