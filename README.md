@@ -2,6 +2,36 @@
 
 An independent, MIT-licensed, evidence-first local automation project by WENSLink Private Limited. WENS Operator supports approved workflows, native Windows Calculator automation, application discovery, file search, local AI previews and receipt-based auditing. Its default interface, command examples and documentation are in English. It is an evolving prototype, not a universal desktop agent.
 
+## Why choose WENS Operator?
+
+**Your computer. Your control. Verifiable results.**
+
+Choose WENS when you want bounded, repeatable Windows workflows rather than
+a general-purpose agent that can attempt arbitrary machine operations.
+
+- **No mandatory AI subscription**: supported deterministic commands work
+  without a model, GPU or paid AI API. Optional inference uses your own local
+  server, with its own hardware and model-license requirements.
+- **Review before action**: editable plans, explicit approval, allowlisted
+  operations and cancellation checkpoints keep the user in charge.
+- **Evidence, not just a success message**: supported file and Calculator
+  actions check resulting state; an app launch remains dispatch-only.
+  Hash-chained receipts help review outcomes but are neither signatures
+  nor protection from a privileged local writer.
+- **Repeatable work**: receipt-bound recordings, approval-based replay,
+  task memory and opt-in one-shot read-only scheduling.
+- **Open to inspection**: MIT community source, source-only Windows delivery,
+  SHA-256 checksums, build provenance and scoped dependency reports.
+  Windows setup requires external runtimes; independent audit and trusted
+  executable signing remain outstanding.
+
+WENS is not a replacement for all general computer-use agents or mature RPA
+platforms. It intentionally supports fewer actions. Other products also offer
+local models, approvals or audit trails; this combination is our design
+priority, not an exclusive feature claim.
+
+See [measured comparisons and remaining release gates](docs/COMPETITOR_BENCHMARK_1111.md).
+
 ## Quick start
 
 Public Windows installation: use the [source installer](docs/NATIVE_SECURITY_118.md), requiring independently installed standard Windows x64 Python 3.14.11 or later 3.14 patch. Frozen EXE distribution is on hold.

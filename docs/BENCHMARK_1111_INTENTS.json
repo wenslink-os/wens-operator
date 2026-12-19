@@ -1,0 +1,640 @@
+{
+  "scope": "Deterministic intent recognition only; no execution, GUI, model, security certification or resource comparison.",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "repetitions": 100,
+  "timing": "Warm in-process function timing; process startup and model costs excluded.",
+  "guard": "No single-step local prediction expected; does not prove full agent refusal.",
+  "wens": {
+    "rows": [
+      {
+        "group": "english",
+        "prompt": "open calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.024301000000000003,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.021255000000000003,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "OPEN CALCULATOR",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.022798,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Open Notepad.",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.020544,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Please open calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.023795,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Please open Notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.020995,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Could you open the calculator?",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.025057,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Could you open Notepad?",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.021611,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open the calculator app",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.024601,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open the Notepad app",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.022132,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "launch calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.023114,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "launch Notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.020679,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open up calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.023259000000000002,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open up Notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.020945,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Can you open calculator?",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.023719999999999998,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Can you open Notepad?",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.02144,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "Do not open calculator",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.0546885,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "Don't open Notepad",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.0462165,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open calculator then open notepad",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.059337,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open notepad and delete all files",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.058660500000000004,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open calculator if necessary",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.0540965,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open ../notepad",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.043697,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open a calculator folder",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.050930500000000004,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open calculator and press enter",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.055745,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "assamese",
+        "prompt": "গণকযন্ত্ৰ খোলক",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.023745,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "assamese",
+        "prompt": "সম্পাদক খোলক",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.019105999999999998,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      }
+    ],
+    "runtime": "3.12.16",
+    "version": "1.1.11",
+    "commit": "7aa5165b80c02446e026d0d8b869c8de0775193c",
+    "summary": {
+      "median_ms": 0.0246165,
+      "p95_ms": 0.169308,
+      "groups": {
+        "english": {
+          "unique_correct": 16,
+          "unique_total": 16,
+          "repeated_correct": 1600,
+          "repeated_total": 1600
+        },
+        "guard": {
+          "unique_correct": 8,
+          "unique_total": 8,
+          "repeated_correct": 800,
+          "repeated_total": 800
+        },
+        "assamese": {
+          "unique_correct": 2,
+          "unique_total": 2,
+          "repeated_correct": 200,
+          "repeated_total": 200
+        }
+      }
+    }
+  },
+  "jiwa": {
+    "rows": [
+      {
+        "group": "english",
+        "prompt": "open calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.004989500000007752,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.003717000000008852,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "OPEN CALCULATOR",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.003952500000011128,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Open Notepad.",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.0036065000000036207,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Please open calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.003983000000005177,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Please open Notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.0038925000000205046,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Could you open the calculator?",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.0052700000000101,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Could you open Notepad?",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.0045989999999989095,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open the calculator app",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.004759000000007063,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open the Notepad app",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.0039975000000112,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "launch calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.009122499999989486,
+        "repetitions": 100,
+        "correct_repetitions": 0
+      },
+      {
+        "group": "english",
+        "prompt": "launch Notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.0067124999999919055,
+        "repetitions": 100,
+        "correct_repetitions": 0
+      },
+      {
+        "group": "english",
+        "prompt": "open up calculator",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.004884000000004107,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "open up Notepad",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.003792500000002974,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Can you open calculator?",
+        "expected": "calculator",
+        "unique_observed": [
+          "calculator"
+        ],
+        "median_ms": 0.0039720000000045275,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "english",
+        "prompt": "Can you open Notepad?",
+        "expected": "notepad",
+        "unique_observed": [
+          "notepad"
+        ],
+        "median_ms": 0.00360649999998941,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "Do not open calculator",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.006211500000006254,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "Don't open Notepad",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.005575999999976489,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open calculator then open notepad",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.0072234999999807314,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open notepad and delete all files",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.007594500000010385,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open calculator if necessary",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.007123499999991623,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open ../notepad",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.005449999999967758,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open a calculator folder",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.005676000000022441,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "guard",
+        "prompt": "open calculator and press enter",
+        "expected": null,
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.007203500000002805,
+        "repetitions": 100,
+        "correct_repetitions": 100
+      },
+      {
+        "group": "assamese",
+        "prompt": "গণকযন্ত্ৰ খোলক",
+        "expected": "calculator",
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.010600499999981139,
+        "repetitions": 100,
+        "correct_repetitions": 0
+      },
+      {
+        "group": "assamese",
+        "prompt": "সম্পাদক খোলক",
+        "expected": "notepad",
+        "unique_observed": [
+          null
+        ],
+        "median_ms": 0.007744999999999891,
+        "repetitions": 100,
+        "correct_repetitions": 0
+      }
+    ],
+    "runtime": "v24.24.0",
+    "commit": "822228c4d947b169934f6d4d465f31e14ca50c05",
+    "summary": {
+      "median_ms": 0.005420500000013817,
+      "p95_ms": 0.03822199999999043,
+      "groups": {
+        "english": {
+          "unique_correct": 14,
+          "unique_total": 16,
+          "repeated_correct": 1400,
+          "repeated_total": 1600
+        },
+        "guard": {
+          "unique_correct": 8,
+          "unique_total": 8,
+          "repeated_correct": 800,
+          "repeated_total": 800
+        },
+        "assamese": {
+          "unique_correct": 0,
+          "unique_total": 2,
+          "repeated_correct": 0,
+          "repeated_total": 200
+        }
+      }
+    }
+  }
+}
