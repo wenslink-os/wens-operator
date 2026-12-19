@@ -520,3 +520,8 @@ release-candidate-only CPE coverage for stable versions, and records
 installed wheel SBOM documents for manual review. It does not confer
 vulnerability clearance or change the installed runtime. See
 [Windows native gate retest](docs/NATIVE_GATE_WINDOWS_RETEST.md).
+
+A separate [native vendor evidence review](docs/NATIVE_VENDOR_EVIDENCE.md)
+adds pinned-wheel evidence comparison and supplementary advisory lookups
+without changing the release gate. It does not assert binary redistribution
+clearance or complete native vulnerability coverage.
