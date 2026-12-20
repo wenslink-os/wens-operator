@@ -314,7 +314,7 @@ def run_flow(engine, text, *, approved=False, stop=None, emit=lambda message: No
     binding = {"workflow_sha256": sha(text), "plan_sha256": digest(canonical(plan))}
     outcome = "verified"
     with engine.lock():
-        engine.history()
+        engine._receipt_tail()
         for index, item in enumerate(plan, 1):
             action = item["action"]
             emit(f"{index}/{len(plan)}  {action}")

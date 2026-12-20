@@ -133,15 +133,16 @@ class Engine:
             return self.audit.read_text(encoding='utf-8')
         except UnicodeError as exc:
             raise OperatorError('Receipt chain is malformed.') from exc
-    def _verify_audit(self,text):
-        result=[]; prev='0'*64
+    def _verify_audit(self,text, *, prefix='', previous='0'*64):
+        # Only the exact, already-verified prefix may be supplied by _receipt_tail.
+        result=[]; prev=previous
         try:
             for line in text.splitlines():
                 row=json.loads(line); h=row.pop('hash')
                 if row['prev'] != prev or digest(canonical(row)) != h: raise OperatorError('Receipt chain verification failed.')
                 row['hash']=h; result.append(row); prev=h
         except (ValueError,KeyError,TypeError,AttributeError) as e: raise OperatorError('Receipt chain is malformed.') from e
-        self._verified_audit=(text,prev) if len(text)<=_AUDIT_CACHE_LIMIT else None
+        self._verified_audit=(prefix+text,prev) if len(prefix)+len(text)<=_AUDIT_CACHE_LIMIT else None
         return result,prev
     def history(self):
         # Always decode and verify all rows for public history and final proof.
@@ -157,6 +158,12 @@ class Engine:
         if cached is not None and text==cached[0]:
             return cached[1]
         self._verified_audit=None
+        # Validate the new suffix only when the persisted, decoded prefix
+        # is exactly unchanged and ends at a newline boundary.
+        # Never infer integrity from size, timestamps or an incomplete line.
+        if cached is not None and cached[0].endswith('\n') and text.startswith(cached[0]):
+            prefix,previous=cached
+            return self._verify_audit(text[len(prefix):],prefix=prefix,previous=previous)[1]
         return self._verify_audit(text)[1]
     def record(self,run,action,status,evidence):
         prev=self._receipt_tail(); row={'run':run,'time_ns':time.time_ns(),'action':action,'status':status,'evidence':evidence,'prev':prev}
@@ -171,7 +178,7 @@ class Engine:
         with self.lock():
             return self._execute(plan,approved)
     def _execute(self,plan,approved=False):
-        validate(plan); self.history()
+        validate(plan); self._receipt_tail()
         if not approved: return {'status':'preview','plan':plan,'side_effects':False}
         run=uuid.uuid4().hex; receipts=[]
         for item in plan:
@@ -199,7 +206,7 @@ class Engine:
         if a=='list_files':
             with os.scandir(self.files) as entries:
                 names=sorted(entry.name for entry in entries
-                             if not entry.is_symlink() and entry.is_file(follow_symlinks=False))
+                             if entry.is_file(follow_symlinks=False))
             return 'verified',{'names':names}
         if a=='open_url':
             if not webbrowser.open(item['url'],new=2): raise OperatorError('Browser dispatch failed.')

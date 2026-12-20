@@ -6,7 +6,7 @@
   ],
   "reviewer": "development assistant; not independent",
   "files": {
-    "operator_core/core.py": "087b1359a6b6bcf105b789cc8355a6d13b1b1fdd727e5daab6d8725dcab52244",
+    "operator_core/core.py": "103a43b937802c00784076e981a6e37ef4ed9cedca1093735eaef9f1d29f1a86",
     "operator_core/desktop.py": "862d874f7cce7cc224516490a5849ac2e19c005f0ac56be5adbb36942c73fecd",
     "operator_core/inventory.py": "df45865183e7302b67933537743c32f62c928dcc3578c8096e21164c44de1a70",
     "operator_core/local_server.py": "998ec409a95bad43a1013d49aa39894dc23229c95eaf37d78b6b19ad549925b3",
@@ -22,7 +22,7 @@
     },
     {
       "file": "operator_core/core.py",
-      "line": 223,
+      "line": 230,
       "test": "B603",
       "severity": "LOW",
       "reason": "Fixed app mapping, shell=False, Windows system path; other platforms trust local PATH."
