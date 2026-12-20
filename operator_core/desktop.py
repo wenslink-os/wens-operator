@@ -237,6 +237,22 @@ class CalculatorOCRReuse:
             raise
 
 
+def encode_capture_png(image, *, calculator_fast=False) -> bytes:
+    """Lossless full-image PNG; keep the usual encoder outside Calculator."""
+    # For RGB captures only, try cheaper lossless compression. If the
+    # result exceeds the existing OCR memo bound, use the usual encoding
+    # so large images do not lose an otherwise eligible memo hit.
+    if calculator_fast and image.mode == "RGB":
+        with io.BytesIO() as buffer:
+            image.save(buffer, format="PNG", compress_level=1)
+            data = buffer.getvalue()
+        if len(data) <= CalculatorOCRReuse.MAX_BYTES:
+            return data
+    with io.BytesIO() as buffer:
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
+
+
 CALCULATOR_PACKAGE = "Microsoft.WindowsCalculator_8wekyb3d8bbwe"
 ALLOWED_INPUT_APPS = {"notepad.exe", "calc.exe", "calculatorapp.exe", "calculator.exe"}
 
@@ -550,9 +566,9 @@ class WindowsBackend:
         expected = (window.bounds[2]-window.bounds[0], window.bounds[3]-window.bounds[1])
         if image.size != expected or image.width*image.height > 12_000_000:
             raise OperatorError("Capture scale mismatch or oversized client area.")
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG")
-        return buffer.getvalue()
+        return encode_capture_png(image, calculator_fast=(
+            getattr(self, "_calculator_fast_capture", False) and is_calculator(window)
+        ))
 
     def observe(self, allow_dirty: bool = False, typing: bool = False) -> Frame:
         cache = getattr(self, "_calculator_ocr_reuse", None)
@@ -571,7 +587,10 @@ class WindowsBackend:
                     cache.clear()
                 words = ocr_png(png, self.tesseract, self.language)
             recognized = time.perf_counter_ns()
-            native = query_calculator(window)
+            if getattr(self, "_calculator_process_prefilter", False) and is_calculator(window):
+                native = query_calculator(window, process_prefilter=True)
+            else:
+                native = query_calculator(window)
             queried = time.perf_counter_ns()
             if self.current(allow_dirty=allow_dirty) != window:
                 raise OperatorError("Foreground changed during OCR.")

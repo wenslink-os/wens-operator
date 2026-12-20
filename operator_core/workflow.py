@@ -236,6 +236,8 @@ def calculate(plan, stop, emit, delay):
     backend = WindowsBackend("Calculator", "tesseract", "eng")
     ocr_reuse = CalculatorOCRReuse()
     backend._calculator_ocr_reuse = ocr_reuse
+    backend._calculator_fast_capture = True
+    backend._calculator_process_prefilter = True
     timing = dict(completed_observations=0, identity_ns=0, capture_ns=0, ocr_ns=0, uia_ns=0)
     backend._calculator_observation_timing = timing
     backend.stop_check = lambda: guard(stop)
@@ -283,6 +285,8 @@ def calculate(plan, stop, emit, delay):
         result["evidence"]["clear"]={"status":"zero_observed","after_sha256":after.digest}
         result["evidence"]["ocr_reuse"] = ocr_reuse.stats()
         result["evidence"]["ocr_execution_policy"] = "omp_thread_limit_1_requested"
+        result["evidence"]["capture_policy"] = "lossless_png_level_1_bounded"
+        result["evidence"]["uia_query_policy"] = "owned_process_prefilter"
         result["evidence"]["observation_timing"] = {
             key.removesuffix("_ns") + "_ms" if key.endswith("_ns") else key:
                 round(value / 1_000_000, 3) if key.endswith("_ns") else value

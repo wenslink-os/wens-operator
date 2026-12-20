@@ -30,7 +30,7 @@ def is_calculator(window):
             window.hosted_package==CALCULATOR_FAMILY and window.hosted_pid is not None and
             window.hosted_pid>0 and window.hosted_pid!=window.pid)
 
-def query_calculator(window, desktop_factory: Callable | None = None) -> NativeState:
+def query_calculator(window, desktop_factory: Callable | None = None, *, process_prefilter=False) -> NativeState:
     if not is_calculator(window):
         return NativeState()
     if desktop_factory is None:
@@ -47,8 +47,12 @@ def query_calculator(window, desktop_factory: Callable | None = None) -> NativeS
     displays=[]
     try:
         root=desktop_factory(backend="uia").window(handle=window.handle).wrapper_object()
+        # Narrow the provider query before allocating wrappers. Keep every
+        # existing local ownership and visibility check; never trust the
+        # provider filter as proof or fall back to a broader query on error.
+        criteria = {"process": expected_pid} if process_prefilter else {}
         # Read only exact, app-owned, enabled and visible calculator controls.
-        for element in root.descendants(control_type="Button"):
+        for element in root.descendants(control_type="Button", **criteria):
             info=element.element_info
             match=DIGITS.fullmatch(info.automation_id or "")
             key = match[1] if match else OP_KEYS.get(info.automation_id)
@@ -62,7 +66,7 @@ def query_calculator(window, desktop_factory: Callable | None = None) -> NativeS
                                         info.process_id))
         # The CalculatorResults element exposes an accessibility name such as
         # "Display is 78". Only use an unambiguous exact owned result.
-        for element in root.descendants(control_type="Text"):
+        for element in root.descendants(control_type="Text", **criteria):
             info=element.element_info
             if info.automation_id!="CalculatorResults" or info.process_id!=expected_pid or not element.is_visible():
                 continue

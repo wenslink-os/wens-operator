@@ -48,6 +48,10 @@ class NewFeatures(unittest.TestCase):
             self.assertEqual(runner.call_args.kwargs["expected_window"],win)
             self.assertEqual(runner.call_args.kwargs["initial_frame"], f("0"))
             self.assertTrue(runner.call_args.kwargs["early_changed_display"])
+            self.assertIs(b._calculator_fast_capture, True)
+            self.assertIs(b._calculator_process_prefilter, True)
+            self.assertEqual(result[1]["capture_policy"], "lossless_png_level_1_bounded")
+            self.assertEqual(result[1]["uia_query_policy"], "owned_process_prefilter")
             self.assertEqual(result[1]["ocr_execution_policy"], "omp_thread_limit_1_requested")
             self.assertEqual(result[1]["observation_timing"]["completed_observations"], 0)
 
