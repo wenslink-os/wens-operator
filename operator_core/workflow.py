@@ -282,6 +282,7 @@ def calculate(plan, stop, emit, delay):
                               early_changed_display=True)
         result["evidence"]["clear"]={"status":"zero_observed","after_sha256":after.digest}
         result["evidence"]["ocr_reuse"] = ocr_reuse.stats()
+        result["evidence"]["ocr_execution_policy"] = "omp_thread_limit_1_requested"
         result["evidence"]["observation_timing"] = {
             key.removesuffix("_ns") + "_ms" if key.endswith("_ns") else key:
                 round(value / 1_000_000, 3) if key.endswith("_ns") else value

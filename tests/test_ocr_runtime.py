@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch, Mock
@@ -93,6 +94,39 @@ class OCRRuntimeTests(unittest.TestCase):
             self.assertEqual(launch.call_args.kwargs["cwd"], str(expected.parent))
             self.assertEqual(launch.call_args.kwargs["timeout"], 20)
             self.assertEqual(launch.call_args.kwargs["input"], b"fixture")
+
+    def test_calculator_thread_limit_only_changes_child_environment(self):
+        expected = self.put(self.standard)
+        runtime = resolve_tesseract(windows=True, environ=self.env)
+        with patch.dict(os.environ, {"OMP_THREAD_LIMIT": "4", "TESSDATA_PREFIX": "fixture"}), \
+             patch("operator_core.desktop.resolve_tesseract", return_value=runtime), \
+             patch("operator_core.desktop.subprocess.run", return_value=Mock(stdout=b"")) as launch:
+            self.assertEqual(ocr_png(b"fixture", "tesseract", single_thread=True), ())
+            optimized = launch.call_args
+            self.assertEqual(ocr_png(b"fixture", "tesseract"), ())
+            baseline = launch.call_args
+            self.assertEqual(optimized.args, baseline.args)
+            self.assertEqual(optimized.args[0][0], str(expected))
+            self.assertEqual({k: v for k, v in optimized.kwargs.items() if k != "env"},
+                             {k: v for k, v in baseline.kwargs.items() if k != "env"})
+            self.assertEqual(optimized.kwargs["env"], dict(os.environ, OMP_THREAD_LIMIT="1"))
+            self.assertIsNone(baseline.kwargs["env"])
+            self.assertEqual(os.environ["OMP_THREAD_LIMIT"], "4")
+
+    def test_calculator_thread_limit_does_not_retry_failed_ocr(self):
+        self.put(self.standard)
+        runtime = resolve_tesseract(windows=True, environ=self.env)
+        with patch("operator_core.desktop.resolve_tesseract", return_value=runtime), \
+             patch("operator_core.desktop.subprocess.run", side_effect=subprocess.TimeoutExpired("tesseract", 20)) as launch:
+            with self.assertRaisesRegex(OperatorError, "failed or timed out"):
+                ocr_png(b"fixture", "tesseract", single_thread=True)
+            launch.assert_called_once()
+
+    def test_calculator_thread_limit_preserves_input_validation(self):
+        with patch("operator_core.desktop.subprocess.run") as launch:
+            with self.assertRaises(OperatorError):
+                ocr_png(b"fixture", "tesseract", "--invalid", single_thread=True)
+            launch.assert_not_called()
 
     def test_doctor_reports_standard_install_without_executing(self):
         self.put(self.standard)

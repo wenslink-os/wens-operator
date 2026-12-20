@@ -138,16 +138,19 @@ def expected_proof(frame: Frame, expected: str):
         return "new_visible_ocr_label"
     return None
 
-def ocr_png(png: bytes, executable: str, language: str = "eng") -> tuple[Word, ...]:
+def ocr_png(png: bytes, executable: str, language: str = "eng", *, single_thread: bool = False) -> tuple[Word, ...]:
     if not re.fullmatch(r"[A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*", language):
         raise OperatorError("Invalid OCR language code.")
     if len(png) > 32*1024*1024:
         raise OperatorError("Capture exceeds 32 MiB.")
     binary = str(resolve_tesseract(executable).executable)
+    # Limit only this OCR subprocess; never change the parent environment.
+    # The full screenshot, Tesseract arguments and TSV parser are unchanged.
+    env = dict(os.environ, OMP_THREAD_LIMIT="1") if single_thread else None
     try:
         result = subprocess.run([binary, "stdin", "stdout", "-l", language, "tsv"],
                                 input=png, capture_output=True, timeout=20, check=True, shell=False,
-                                cwd=str(Path(binary).parent))
+                                cwd=str(Path(binary).parent), env=env)
     except (OSError, subprocess.SubprocessError) as exc:
         raise OperatorError("Tesseract OCR failed or timed out.") from exc
     return parse_tsv(result.stdout.decode("utf-8", errors="replace"))
@@ -201,10 +204,14 @@ class CalculatorOCRReuse:
         return (*before, digest.hexdigest())
 
     def recognize(self, window, png, executable, language):
-        if not is_calculator(window) or len(png) > self.MAX_BYTES:
+        if not is_calculator(window):
             self.clear()
             self.calls += 1
             return ocr_png(png, executable, language)
+        if len(png) > self.MAX_BYTES:
+            self.clear()
+            self.calls += 1
+            return ocr_png(png, executable, language, single_thread=True)
         # Resolve every observation, including a cache hit. Missing or changed
         # runtime metadata cannot silently reuse a prior OCR result.
         try:
@@ -213,14 +220,14 @@ class CalculatorOCRReuse:
             if runtime is None:
                 self.clear()
                 self.calls += 1
-                return ocr_png(png, str(binary), language)
-            key = (window, executable, language, runtime)
+                return ocr_png(png, str(binary), language, single_thread=True)
+            key = (window, executable, language, runtime, "omp_thread_limit_1")
             prior, self._entry = self._entry, None
             if prior is not None and prior[0] == key and prior[1] == png:
                 self.hits += 1
                 return prior[2]
             self.calls += 1
-            words = ocr_png(png, str(binary), language)
+            words = ocr_png(png, str(binary), language, single_thread=True)
             if self._runtime_key(binary) != runtime:
                 raise OperatorError("OCR runtime changed during recognition.")
             self._entry = (key, png, words)

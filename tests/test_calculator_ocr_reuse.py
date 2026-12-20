@@ -37,6 +37,26 @@ class CalculatorOCRReuseTests(unittest.TestCase):
         self.assertEqual(self.ocr.call_count, 2)
         self.assertEqual(self.cache.stats(), {"full_ocr_calls": 2, "exact_image_ocr_reuses": 1})
 
+    def test_calculator_policy_applies_to_fresh_ocr_only(self):
+        self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        self.ocr.assert_called_once_with(b"same", str(self.binary), "eng", single_thread=True)
+        self.assertEqual(self.cache.hits, 1)
+
+    def test_thread_limit_preserved_for_oversize_but_not_noncalculator(self):
+        other = replace(WIN, executable="notepad.exe", title="Notepad")
+        self.cache.recognize(other, b"same", "tesseract", "eng")
+        self.ocr.assert_called_once_with(b"same", "tesseract", "eng")
+        self.ocr.reset_mock()
+        with patch.object(CalculatorOCRReuse, "MAX_BYTES", 1):
+            self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        self.ocr.assert_called_once_with(b"same", "tesseract", "eng", single_thread=True)
+        self.ocr.reset_mock()
+        with patch.object(CalculatorOCRReuse, "MAX_RUNTIME_BYTES", 1):
+            self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        self.ocr.assert_called_once_with(b"same", str(self.binary), "eng", single_thread=True)
+        self.assertEqual(self.cache.hits, 0)
+
     def test_different_image_window_or_language_requires_ocr(self):
         for window, image, language in (
             (WIN, b"a", "eng"),
@@ -66,7 +86,7 @@ class CalculatorOCRReuseTests(unittest.TestCase):
 
     def test_same_metadata_change_during_ocr_refused(self):
         metadata = CalculatorOCRReuse._runtime_metadata(self.binary)
-        def mutate(*args):
+        def mutate(*args, **kwargs):
             self.binary.write_bytes(b"changed length")
             return WORDS
         self.ocr.side_effect = mutate
