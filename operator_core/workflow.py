@@ -8,7 +8,7 @@ from threading import Event
 from urllib.parse import urlsplit, urldefrag
 
 from .core import OperatorError, name_ok, parse_command, validate, canonical, digest
-from .desktop import WindowsBackend, sha, window_key
+from .desktop import WindowsBackend, CalculatorOCRReuse, sha, window_key
 from .tasks import perform_task, plan_task, target, screen
 from .inventory import visible_apps, installed_apps
 from .locales import command_alias
@@ -234,6 +234,8 @@ def browse(url, phrase, stop, form=None, inspect=False):
 
 def calculate(plan, stop, emit, delay):
     backend = WindowsBackend("Calculator", "tesseract", "eng")
+    ocr_reuse = CalculatorOCRReuse()
+    backend._calculator_ocr_reuse = ocr_reuse
     backend.stop_check = lambda: guard(stop)
     # Window recovery is allowed only before any input. No retry after clear or calculation.
     selected=None
@@ -276,6 +278,7 @@ def calculate(plan, stop, emit, delay):
         result = perform_task(backend, plan, checkpoint=lambda: guard(stop), progress=emit,
                               expected_window=after.window, initial_frame=after)
         result["evidence"]["clear"]={"status":"zero_observed","after_sha256":after.digest}
+        result["evidence"]["ocr_reuse"] = ocr_reuse.stats()
         if result["status"]=="failed":
             result["status"]="uncertain"
     except Exception as exc:

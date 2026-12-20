@@ -152,6 +152,57 @@ def ocr_png(png: bytes, executable: str, language: str = "eng") -> tuple[Word, .
         raise OperatorError("Tesseract OCR failed or timed out.") from exc
     return parse_tsv(result.stdout.decode("utf-8", errors="replace"))
 
+class CalculatorOCRReuse:
+    """One-use, exact-byte memoization of OCR, local to one Calculator workflow.
+
+    Never cache an observation, window identity, screenshot capture, UIA state,
+    a target or an approval. Input dispatch and failed observations clear it.
+    """
+    MAX_BYTES = 4 * 1024 * 1024
+
+    def __init__(self):
+        self._entry = None
+        self.calls = 0
+        self.hits = 0
+
+    def clear(self):
+        self._entry = None
+
+    def stats(self):
+        return {"full_ocr_calls": self.calls, "exact_image_ocr_reuses": self.hits}
+
+    @staticmethod
+    def _runtime_key(binary):
+        info = binary.stat()
+        return (binary, info.st_dev, info.st_ino, info.st_size,
+                info.st_mtime_ns, info.st_ctime_ns, os.environ.get("TESSDATA_PREFIX"))
+
+    def recognize(self, window, png, executable, language):
+        if not is_calculator(window) or len(png) > self.MAX_BYTES:
+            self.clear()
+            self.calls += 1
+            return ocr_png(png, executable, language)
+        # Resolve every observation, including a cache hit. Missing or changed
+        # runtime metadata cannot silently reuse a prior OCR result.
+        try:
+            binary = resolve_tesseract(executable).executable
+            runtime = self._runtime_key(binary)
+            key = (window, executable, language, runtime)
+            prior, self._entry = self._entry, None
+            if prior is not None and prior[0] == key and prior[1] == png:
+                self.hits += 1
+                return prior[2]
+            self.calls += 1
+            words = ocr_png(png, str(binary), language)
+            if self._runtime_key(binary) != runtime:
+                raise OperatorError("OCR runtime changed during recognition.")
+            self._entry = (key, png, words)
+            return words
+        except BaseException:
+            self.clear()
+            raise
+
+
 CALCULATOR_PACKAGE = "Microsoft.WindowsCalculator_8wekyb3d8bbwe"
 ALLOWED_INPUT_APPS = {"notepad.exe", "calc.exe", "calculatorapp.exe", "calculator.exe"}
 
@@ -470,16 +521,27 @@ class WindowsBackend:
         return buffer.getvalue()
 
     def observe(self, allow_dirty: bool = False, typing: bool = False) -> Frame:
-        window = self.current(allow_dirty=allow_dirty)
-        focus = self.keyboard_focus(window) if typing else None
-        png = self.capture_png(window)
-        words = ocr_png(png, self.tesseract, self.language)
-        native = query_calculator(window)
-        if self.current(allow_dirty=allow_dirty) != window:
-            raise OperatorError("Foreground changed during OCR.")
-        if typing and self.keyboard_focus(window) != focus:
-            raise OperatorError("Keyboard focus changed during OCR.")
-        return Frame(window, hashlib.sha256(png).hexdigest(), words, native, focus, png if typing else None)
+        cache = getattr(self, "_calculator_ocr_reuse", None)
+        try:
+            window = self.current(allow_dirty=allow_dirty)
+            focus = self.keyboard_focus(window) if typing else None
+            png = self.capture_png(window)
+            if cache is not None and not typing and not allow_dirty and is_calculator(window):
+                words = cache.recognize(window, png, self.tesseract, self.language)
+            else:
+                if cache is not None:
+                    cache.clear()
+                words = ocr_png(png, self.tesseract, self.language)
+            native = query_calculator(window)
+            if self.current(allow_dirty=allow_dirty) != window:
+                raise OperatorError("Foreground changed during OCR.")
+            if typing and self.keyboard_focus(window) != focus:
+                raise OperatorError("Keyboard focus changed during OCR.")
+            return Frame(window, hashlib.sha256(png).hexdigest(), words, native, focus, png if typing else None)
+        except BaseException:
+            if cache is not None:
+                cache.clear()
+            raise
 
     def _typing_checkpoint(self, frame: Frame):
         if hasattr(self, "stop_check"):
@@ -534,6 +596,9 @@ class WindowsBackend:
         raise OperatorError("Target unstable; action cancelled before dispatch.")
 
     def click(self, window: Window, x: int, y: int):
+        cache = getattr(self, "_calculator_ocr_reuse", None)
+        if cache is not None:
+            cache.clear()
         if self.current() != window:
             raise OperatorError("Foreground changed before pointer movement.")
         self.pointer.moveTo(x, y, duration=0.15)
