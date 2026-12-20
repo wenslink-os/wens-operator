@@ -7,6 +7,7 @@ from .planner import NoRedirect
 from .workflow import compile_flow
 from .locales import draft_alias
 from .english import english_alias, fallback_needs_explicit_command
+from .intent_contract import read_contract, contract_prompt, verify_contract
 
 SYSTEM = """Return only a JSON array of 1 to 20 single-line commands. Supported commands:
 open calculator
@@ -39,6 +40,8 @@ Use filenames without paths. If impossible return []. Do not invent URLs or cont
 Use only actions explicitly requested, in order. Do not infer extra app launches or file writes.
 For listing workspace files, use list files alone; opening Explorer is a separate action.
 For a filename pattern use find files; for a literal in file contents use search text.
+For whether a specific file exists, use check filename, not search text.
+Examples: find files *.csv matches names; search text Revenue matches contents; check report.csv checks existence.
 If a condition, exclusion, negation or other constraint is unsupported, return [].
 Every proposed action will be reviewed by the user.
 Output format examples (including brackets and quotes):
@@ -81,12 +84,13 @@ def draft(text, port=None, model="local", *, api_key=None):
         raise OperatorError("Invalid local model settings.")
     if fallback_needs_explicit_command(text):
         raise OperatorError("Use an explicit supported command or workflow; this request is not safe to infer.")
+    contract = read_contract(text.strip())
     from .resources import memory_available
     free, _ = memory_available()
     if free is not None and free < 512 * 1024 ** 2:
         raise OperatorError("Local model request paused: less than 512 MiB available system RAM.")
-    body=json.dumps({"model":model,"temperature":0,"max_tokens":768,"messages":[
-        {"role":"system","content":SYSTEM},{"role":"user","content":text}]}).encode("utf-8")
+    body=json.dumps({"model":model,"temperature":0,"max_tokens":128 if contract else 768,"messages":[
+        {"role":"system","content":contract_prompt(contract) if contract else SYSTEM},{"role":"user","content":text}]}).encode("utf-8")
     headers={"Content-Type":"application/json"}
     if api_key is not None:
         if not isinstance(api_key,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",api_key):
@@ -128,10 +132,12 @@ def draft(text, port=None, model="local", *, api_key=None):
         plan=compile_flow(command)
         if response_format=="single-command" and len(plan)!=1:
             raise OperatorError("Plain model output must compile to exactly one action.")
+        verify_contract(plan, contract)
         usage=answer.get("usage") or {}
         count=usage.get("total_tokens") if isinstance(usage,dict) else None
         return {"status":"preview","draft":command,"plan":plan,"route":"local-model",
                 "model_tokens":count if type(count) is int and count>=0 else None,
-                "response_format":response_format,"side_effects":False}
+                "response_format":response_format,"side_effects":False,
+                **({"intent_contract":contract["action"]} if contract else {})}
     except (OSError,ValueError,TypeError,KeyError,IndexError) as exc:
         raise OperatorError("Local model unavailable or invalid response.") from exc

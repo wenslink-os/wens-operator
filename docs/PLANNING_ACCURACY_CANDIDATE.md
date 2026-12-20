@@ -30,3 +30,50 @@ Repeat the existing Windows planning comparison using the same model, script and
 The second script uses the existing authenticated managed GPU profile (2,048 context) and six distinct developer-authored requests, repeated three times, with isolated synthetic files. It does not execute any generated plan. Its latency is not directly comparable with the first benchmark's process-inclusive 16,384-context timings.
 
 No new stable release, native audit completion, signing, independent audit, or overall competitive superiority is claimed. Windows tests and live holdout model outcomes are pending.
+
+## Windows retest and intent-contract follow-up (unreleased)
+
+Observed Windows commit 540501dbad704281235f046ff1187eb5982340db:
+the frozen comparator workload was 24/24 correct for WENS, 8/24 for the peer;
+median 128.1605 ms vs 1164.347 ms. WENS reported zero model tokens for this
+specific rule-covered workload. The separate live local-model holdout was
+12/18 correct (64.784 ms median in-process); the content-mention and exact
+file-existence requests failed all three repetitions each. Synthetic files
+and receipts remained unchanged. No independent blind testing or desktop
+task completion is implied.
+
+Instead of routing those two holdout forms through a deterministic shortcut,
+the follow-up introduces a narrow English read-only intent contract. For
+recognized complete content-question and file-existence forms, the planner
+selects one short, category-specific model prompt. The actual model must
+return a compile-valid proposal with precisely the expected action and
+literal/filename, without extra steps. Otherwise the proposal is refused
+without automatic retry or repair. Unknown forms continue using the existing
+general prompt and review; some qualified requests need explicit syntax.
+This is deliberately bounded redundant validation of model output, not a
+general natural-language security boundary. Quoted printable ASCII search
+phrases preserve internal spaces and case. The existing search still returns
+case-insensitive substring matches within bounded workspace files. File
+existence checks use the existing check action and filename validation.
+The generic prompt also contrasts name, contents, and exact-file existence.
+
+Local tests: 340 tests run, one skipped; mocked model tests cover valid
+responses, wrong action, wrong literal, extra actions, malformed covered
+requests, and unaffected generic fallback. Bandit 1.9.4 passed the existing
+10-finding reviewed baseline. These are not live inference measurements.
+
+Retest the six frozen local-model prompts and eight fresh developer-authored
+prompts separately (42 trials total at three repetitions):
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\benchmark-planning-holdout.py `
+    --llama "G:\Models\llama-cpp-cuda\llama-server.exe" `
+    --model "G:\Models\qwen2.5-1.5b-instruct-q4_k_m.gguf" `
+    --repetitions 3 --suite both `
+    --output "G:\WENS-Operator\Planning-Contract-Retest.json"
+```
+
+Fresh prompts are not independently blinded. Refusals are failures for
+accuracy and stay in denominators; model preview counts are not counts of
+all attempted inference calls. No live follow-up score or release clearance
+is asserted before Windows results.
