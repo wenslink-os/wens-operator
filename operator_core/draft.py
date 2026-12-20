@@ -89,8 +89,16 @@ def draft(text, port=None, model="local", *, api_key=None):
     free, _ = memory_available()
     if free is not None and free < 512 * 1024 ** 2:
         raise OperatorError("Local model request paused: less than 512 MiB available system RAM.")
-    body=json.dumps({"model":model,"temperature":0,"max_tokens":128 if contract else 768,"messages":[
-        {"role":"system","content":contract_prompt(contract) if contract else SYSTEM},{"role":"user","content":text}]}).encode("utf-8")
+    payload={"model":model,"temperature":0,"max_tokens":128 if contract else 768,"messages":[
+        {"role":"system","content":contract_prompt(contract) if contract else SYSTEM},{"role":"user","content":text}]}
+    if contract:
+        # Restrict generation to one command (or refusal), not its meaning.
+        # The independently compiled plan still must satisfy the exact contract.
+        payload["response_format"] = {"type": "json_schema", "json_schema": {
+            "name": "wens_single_read_plan",
+            "schema": {"type": "array", "items": {"type": "string", "maxLength": 512},
+                       "minItems": 0, "maxItems": 1}}}
+    body=json.dumps(payload).encode("utf-8")
     headers={"Content-Type":"application/json"}
     if api_key is not None:
         if not isinstance(api_key,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",api_key):
@@ -119,6 +127,8 @@ def draft(text, port=None, model="local", *, api_key=None):
         except json.JSONDecodeError:
             # Some small models emit a bare command despite the JSON instruction.
             # Never repair malformed JSON, strip prose, or split unstructured text.
+            if contract:
+                raise OperatorError("Contract model output must be a JSON array.")
             if (not content or not content.isprintable() or
                     content.lstrip().startswith(("[","{",'"',"'","`"))):
                 raise OperatorError("Local model output must be a JSON array or one supported command.")

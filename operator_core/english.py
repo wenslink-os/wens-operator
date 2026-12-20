@@ -44,7 +44,15 @@ _RUNNING = re.compile(
 )
 _INSTALLED = re.compile(
     r"(?:list|show|display) (?:me )?(?:all )?(?:the )?"
-    r"installed (?:apps|applications)",
+    r"(?:installed (?:apps|applications|programs)|(?:apps|applications|programs) installed)"
+    r"(?: on (?:this|my|the) (?:computer|pc))?",
+    re.ASCII,
+)
+
+_INSTALLED_NAMES = re.compile(
+    r"(?:get me|show me|list|display|give me) (?:the )?names of (?:the )?"
+    r"(?:installed (?:apps|applications|programs)|(?:apps|applications|programs) installed)"
+    r"(?: on (?:this|my|the) (?:computer|pc))?",
     re.ASCII,
 )
 
@@ -64,7 +72,11 @@ _READ_PREFIX = re.compile(
     r"(?:list|show|display) (?:me )?(?:all )?(?:(?:my|the) )?(?:workspace files|files)\b"
     r"|(?:find|locate|show) (?:all )?occurrences of\b"
     r"|(?:find|locate) (?:all )?files\b"
-    r"|search for\b",
+    r"|search for\b"
+    r"|(?:list|show|display) (?:me )?(?:all )?(?:the )?"
+    r"(?:installed (?:apps|applications|programs)|(?:apps|applications|programs) installed)\b"
+    r"|(?:get me|show me|list|display|give me) (?:the )?names of (?:the )?"
+    r"(?:installed (?:apps|applications|programs)|(?:apps|applications|programs) installed)\b",
     re.ASCII | re.IGNORECASE,
 )
 _NEGATIVE_PREFIX = re.compile(
@@ -113,6 +125,6 @@ def english_alias(text):
         return "search text " + (content["query"] or content["search_query"])
     if _RUNNING.fullmatch(body) or body in ("which apps are open", "which applications are open"):
         return "list apps"
-    if _INSTALLED.fullmatch(body):
+    if _INSTALLED.fullmatch(body) or _INSTALLED_NAMES.fullmatch(body):
         return "list installed apps"
     return None

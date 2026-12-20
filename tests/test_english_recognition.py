@@ -196,3 +196,28 @@ class EnglishRecognitionTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(english_alias(text))
         self.assertEqual(len(compile_flow("Please open calculator.\nOpen Notepad.")), 2)
+
+    def test_installed_program_inventory_variants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = Engine(tmp)
+            with patch("operator_core.draft.urllib.request.build_opener", side_effect=AssertionError("unexpected model call")):
+                for prompt in (
+                    "Get me the names of the programs installed on this computer.",
+                    "Please show me names of installed applications.",
+                    "List programs installed on my PC.",
+                    "Display all installed programs on my computer.",
+                ):
+                    with self.subTest(prompt=prompt):
+                        result = plan_request(engine, prompt, 8080)
+                        self.assertEqual(result["plan"], [{"action": "list_installed_apps"}])
+                        self.assertEqual(result["route"], "rules")
+                        self.assertEqual(result["model_tokens"], 0)
+                        self.assertTrue(result["approval_required"])
+                for prompt in (
+                    "Get me the names of the programs installed on this computer except Paint.",
+                    "List installed programs and delete them.",
+                    "Show me names of installed applications filtered by size.",
+                ):
+                    with self.subTest(prompt=prompt), self.assertRaises(OperatorError):
+                        plan_request(engine, prompt, 8080)
+            self.assertEqual(engine.history(), [])

@@ -40,6 +40,9 @@ class IntentContractTests(unittest.TestCase):
                 self.assertEqual(result["intent_contract"], expected["action"])
                 self.assertEqual(result["model_tokens"], 115)
                 self.assertEqual(body["max_tokens"], 128)
+                schema = body["response_format"]["json_schema"]["schema"]
+                self.assertEqual(schema["type"], "array")
+                self.assertEqual(schema["maxItems"], 1)
                 self.assertTrue(result["approval_required"])
                 self.assertFalse(result["side_effects"])
         self.assertEqual(self.engine.history(), [])
@@ -64,7 +67,7 @@ class IntentContractTests(unittest.TestCase):
                 '["search text Demo", "note surprise.txt: hi"]', '[]', '["search text Other"]']),
             ("Tell me whether sample.txt exists.", [
                 '["search text sample.txt"]', '["check SAMPLE.txt"]', '["check other.txt"]',
-                '["check sample.txt", "copy file sample.txt other.txt"]']),
+                '["check sample.txt", "copy file sample.txt other.txt"]', 'check sample.txt', '["check sample.txt"']),
         ):
             for answer in answers:
                 with self.subTest(prompt=prompt, answer=answer), self.assertRaises(OperatorError):
@@ -95,6 +98,7 @@ class IntentContractTests(unittest.TestCase):
         result, body = self.propose("I need a backup of sample.txt named saved.txt.", '["copy file sample.txt saved.txt"]')
         self.assertNotIn("intent_contract", result)
         self.assertEqual(body["max_tokens"], 768)
+        self.assertNotIn("response_format", body)
         self.assertIn("For whether a specific file exists", body["messages"][0]["content"])
         self.assertFalse(result["side_effects"])
 
