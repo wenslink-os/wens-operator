@@ -49,9 +49,13 @@ class CalculatorOCRReuseTests(unittest.TestCase):
         self.assertEqual(self.cache.hits, 0)
 
     def test_binary_change_and_missing_runtime_refuse_reuse(self):
-        self.cache.recognize(WIN, b"same", "tesseract", "eng")
-        self.binary.write_bytes(b"changed length")
-        self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        # Force identical file metadata to model a same-size Windows rewrite.
+        metadata = CalculatorOCRReuse._runtime_metadata(self.binary)
+        self.assertEqual(len(b"synthetic file"), len(b"changed length"))
+        with patch.object(CalculatorOCRReuse, "_runtime_metadata", return_value=metadata):
+            self.cache.recognize(WIN, b"same", "tesseract", "eng")
+            self.binary.write_bytes(b"changed length")
+            self.cache.recognize(WIN, b"same", "tesseract", "eng")
         self.assertEqual(self.ocr.call_count, 2)
         self.resolve.side_effect = OperatorError("Missing runtime")
         with self.assertRaises(OperatorError):
@@ -59,6 +63,27 @@ class CalculatorOCRReuseTests(unittest.TestCase):
         self.resolve.side_effect = None
         self.cache.recognize(WIN, b"same", "tesseract", "eng")
         self.assertEqual(self.ocr.call_count, 3)
+
+    def test_same_metadata_change_during_ocr_refused(self):
+        metadata = CalculatorOCRReuse._runtime_metadata(self.binary)
+        def mutate(*args):
+            self.binary.write_bytes(b"changed length")
+            return WORDS
+        self.ocr.side_effect = mutate
+        with patch.object(CalculatorOCRReuse, "_runtime_metadata", return_value=metadata):
+            with self.assertRaisesRegex(OperatorError, "runtime changed"):
+                self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        self.ocr.side_effect = None
+        self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        self.assertEqual(self.ocr.call_count, 2)
+        self.assertEqual(self.cache.hits, 0)
+
+    def test_oversize_runtime_disables_reuse_not_ocr(self):
+        with patch.object(CalculatorOCRReuse, "MAX_RUNTIME_BYTES", 1):
+            for _ in range(2):
+                self.cache.recognize(WIN, b"same", "tesseract", "eng")
+        self.assertEqual(self.ocr.call_count, 2)
+        self.assertEqual(self.cache.hits, 0)
 
     def test_cache_invalidated_on_click_even_cancelled(self):
         self.cache.recognize(WIN, b"same", "tesseract", "eng")

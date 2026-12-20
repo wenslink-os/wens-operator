@@ -54,3 +54,23 @@ reused it 3 times versus six baseline invocations. Observed median batches
 were 4543.47 ms baseline and 1454.36 ms candidate. This deliberately
 duplicate-heavy synthetic check does not measure live desktop speed, CPU,
 or typical hit rate; timing includes run-to-run system variation.
+
+## Windows retest correction
+
+The Windows 3.12.10 test runner exposed a same-size binary rewrite whose
+metadata remained unchanged. The earlier metadata-only cache key could
+reuse OCR in this case. The follow-up requires a full SHA256 of the
+resolved executable, in bounded streaming reads, in addition to metadata.
+If the executable exceeds 128 MiB, reuse is disabled (regular OCR
+continues). File length/metadata changes during fingerprinting and content
+changes between the pre- and post-OCR fingerprints stop the observation.
+Tests explicitly force identical metadata for a different same-size
+executable, including mutation during mocked OCR. 354 tests (353 pass,
+1 skip) on the development host; Bandit findings unchanged, 10 LOW
+reviewed, no unreviewed. Windows retest required.
+
+The executable digest is a cache-invalidation fingerprint, not a signature,
+trust assertion, full native dependency audit or protection against all
+concurrent local tampering. DLLs and language data are not authenticated.
+The preceding Linux synthetic timing predates this fingerprint change;
+actual performance needs remeasurement.

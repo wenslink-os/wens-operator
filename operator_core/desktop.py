@@ -159,6 +159,7 @@ class CalculatorOCRReuse:
     a target or an approval. Input dispatch and failed observations clear it.
     """
     MAX_BYTES = 4 * 1024 * 1024
+    MAX_RUNTIME_BYTES = 128 * 1024 * 1024
 
     def __init__(self):
         self._entry = None
@@ -172,10 +173,32 @@ class CalculatorOCRReuse:
         return {"full_ocr_calls": self.calls, "exact_image_ocr_reuses": self.hits}
 
     @staticmethod
-    def _runtime_key(binary):
+    def _runtime_metadata(binary):
         info = binary.stat()
         return (binary, info.st_dev, info.st_ino, info.st_size,
                 info.st_mtime_ns, info.st_ctime_ns, os.environ.get("TESSDATA_PREFIX"))
+
+    @classmethod
+    def _runtime_key(cls, binary):
+        # Windows may report identical metadata after a same-size rewrite.
+        # Hash the entire executable, never use metadata as content identity.
+        before = cls._runtime_metadata(binary)
+        if before[3] > cls.MAX_RUNTIME_BYTES:
+            return None
+        digest = hashlib.sha256()
+        read = 0
+        with binary.open("rb") as stream:
+            while True:
+                chunk = stream.read(min(1024 * 1024, cls.MAX_RUNTIME_BYTES + 1 - read))
+                if not chunk:
+                    break
+                read += len(chunk)
+                if read > cls.MAX_RUNTIME_BYTES:
+                    raise OperatorError("OCR runtime grew during fingerprinting.")
+                digest.update(chunk)
+        if read != before[3] or cls._runtime_metadata(binary) != before:
+            raise OperatorError("OCR runtime changed during fingerprinting.")
+        return (*before, digest.hexdigest())
 
     def recognize(self, window, png, executable, language):
         if not is_calculator(window) or len(png) > self.MAX_BYTES:
@@ -187,6 +210,10 @@ class CalculatorOCRReuse:
         try:
             binary = resolve_tesseract(executable).executable
             runtime = self._runtime_key(binary)
+            if runtime is None:
+                self.clear()
+                self.calls += 1
+                return ocr_png(png, str(binary), language)
             key = (window, executable, language, runtime)
             prior, self._entry = self._entry, None
             if prior is not None and prior[0] == key and prior[1] == png:
