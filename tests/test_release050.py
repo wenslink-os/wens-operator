@@ -46,6 +46,7 @@ class NewFeatures(unittest.TestCase):
             self.assertEqual(result[1]["clear"]["status"],"zero_observed")
             b.click.assert_called_once()
             self.assertEqual(runner.call_args.kwargs["expected_window"],win)
+            self.assertEqual(runner.call_args.kwargs["initial_frame"], f("0"))
 
     def test_missing_clear_never_clicks(self):
         win=Window(1,2,"Calculator","calculatorapp.exe",(10,10,400,500))

@@ -274,7 +274,7 @@ def calculate(plan, stop, emit, delay):
             raise OperatorError("Calculator clear not verified.")
         emit("Calculator cleared; display 0 verified")
         result = perform_task(backend, plan, checkpoint=lambda: guard(stop), progress=emit,
-                              expected_window=after.window)
+                              expected_window=after.window, initial_frame=after)
         result["evidence"]["clear"]={"status":"zero_observed","after_sha256":after.digest}
         if result["status"]=="failed":
             result["status"]="uncertain"

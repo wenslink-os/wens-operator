@@ -74,11 +74,21 @@ def target(frame, key):
     return buttons[0].box
 
 
-def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, progress=lambda msg: None, expected_window=None):
+def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, progress=lambda msg: None, expected_window=None, initial_frame=None):
     rows = []
     expected = "0"
     window = None
-    report = {"steps": rows, "retry": False, "plan_sha256": sha(plan["expression"])}
+    # A workflow's freshly verified clear frame, and then each freshly verified
+    # post-input frame, can serve as the first stability sample for the next key.
+    # The second sample is ALWAYS a new capture plus UIA/OCR observation.
+    reuse = initial_frame is not None
+    prior = initial_frame
+    report = {"steps": rows, "retry": False, "plan_sha256": sha(plan["expression"]),
+              "fresh_observations": 0, "reused_prior_samples": 0}
+
+    def observe():
+        report["fresh_observations"] += 1
+        return backend.observe()
     try:
         for index, step in enumerate(plan["steps"], 1):
             row = {"index": index, "status": "blocked", "relocations": 0}
@@ -86,7 +96,11 @@ def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, pr
             previous = None
             for attempt in range(3):
                 checkpoint()
-                frame = backend.observe()
+                if attempt == 0 and prior is not None:
+                    frame, prior = prior, None
+                    report["reused_prior_samples"] += 1
+                else:
+                    frame = observe()
                 if window is None:
                     if expected_window is not None and frame.window!=expected_window:
                         raise OperatorError("Prepared Calculator changed.")
@@ -113,7 +127,7 @@ def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, pr
             for _ in range(3):
                 sleep(0.25)
                 checkpoint()
-                after = backend.observe()
+                after = observe()
                 if after.window != window:
                     raise OperatorError("Window changed after input.")
                 observed, source = screen(after)
@@ -125,6 +139,8 @@ def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, pr
                        after=after.digest, source=source)
             progress(f"Key {step['key']}   Display {observed}   {row['status']}")
             expected = observed
+            if reuse:
+                prior = after
         changed = rows[-1]["status"] == "verified"
         if not changed:
             report["reason"] = "Result matches previous display. Equals cannot be confirmed."

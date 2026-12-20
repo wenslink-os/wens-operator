@@ -49,6 +49,61 @@ class TaskTests(unittest.TestCase):
         self.assertEqual((result["status"], count), ("verified", 4))
         self.assertEqual(result["evidence"]["steps"][1]["status"], "dispatched")
 
+    def test_reuse_post_observation_requires_fresh_pre_input_sample(self):
+        baseline = Mock()
+        # Use the exact original 12-frame sequence to establish the baseline.
+        baseline.observe.side_effect = frames(["0","0","7","7","7","7","7","7","5","5","5","12"])
+        original = perform_task(baseline, plan_task("7+5"), lambda _: None)
+        self.assertEqual(original["status"], "verified")
+        optimized = Mock()
+        optimized.observe.side_effect = frames(["0","7","7","7","7","5","5","12"])
+        result = perform_task(optimized, plan_task("7+5"), lambda _: None,
+                              expected_window=WIN, initial_frame=frame("0"))
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["display"], original["display"])
+        self.assertEqual(result["evidence"]["fresh_observations"], 8)
+        self.assertEqual(result["evidence"]["reused_prior_samples"], 4)
+        self.assertEqual(baseline.observe.call_count, 12)
+        self.assertEqual(optimized.click.call_args_list, baseline.click.call_args_list)
+        self.assertEqual(result["evidence"]["steps"], original["evidence"]["steps"])
+
+    def test_reuse_never_clicks_on_fresh_display_mismatch(self):
+        backend = Mock()
+        backend.observe.return_value = frame("7")
+        result = perform_task(backend, plan_task("7+5"), lambda _: None,
+                              expected_window=WIN, initial_frame=frame("0"))
+        self.assertEqual(result["status"], "failed")
+        backend.observe.assert_called_once()
+        backend.click.assert_not_called()
+
+    def test_reuse_rechecks_window_and_control_after_previous_key(self):
+        changed = Window(2,20,"Calculator","calculatorapp.exe", WIN.bounds)
+        backend = Mock()
+        backend.observe.side_effect = [frame("0"),frame("7"),frame("7",changed)]
+        result = perform_task(backend, plan_task("7+5"), lambda _: None,
+                              expected_window=WIN, initial_frame=frame("0"))
+        self.assertEqual(result["status"], "uncertain")
+        self.assertEqual(backend.click.call_count, 1)
+        moved = tuple(NativeButton(b.digit,b.automation_id,(1,2,3,4),20)
+                      if b.digit=="7" else b for b in BUTTONS)
+        backend = Mock()
+        backend.observe.side_effect = [frame("0",buttons=moved),frame("0",buttons=moved),
+                                       frame("7"),frame("7"),frame("7"),frame("7"),
+                                       frame("5"),frame("5"),frame("12")]
+        result = perform_task(backend, plan_task("7+5"), lambda _: None,
+                              expected_window=WIN, initial_frame=frame("0"))
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["evidence"]["steps"][0]["relocations"], 1)
+        self.assertEqual(backend.click.call_count, 4)
+
+    def test_reuse_conflicting_fresh_ocr_fails_before_dispatch(self):
+        backend = Mock()
+        backend.observe.return_value = frame("0",words=(Word("9",(5,5,30,30),("1",)*4),))
+        result = perform_task(backend, plan_task("7+5"), lambda _: None,
+                              expected_window=WIN, initial_frame=frame("0"))
+        self.assertEqual(result["status"], "failed")
+        backend.click.assert_not_called()
+
     def test_wrong_baseline(self):
         result, count = simulate([frame("7")])
         self.assertEqual((result["status"], count), ("failed", 0))
