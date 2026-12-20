@@ -3,6 +3,7 @@ import json
 import re
 import uuid
 import hashlib
+import stat
 from threading import Event
 from urllib.parse import urlsplit, urldefrag
 
@@ -14,6 +15,7 @@ from .locales import command_alias
 from .semantic import KINDS, inspect_ui, semantic_calculate
 from .filesearch import search
 from .audit import verify_receipts
+from .bounded_io import read_bounded
 
 
 def compile_flow(text):
@@ -284,11 +286,14 @@ def calculate(plan, stop, emit, delay):
 
 def copy_file(engine, item, stop):
     src,dst=engine.path(item["source"]),engine.path(item["destination"])
-    if not src.is_file() or src.stat().st_size>16*1024*1024:
+    try:
+        info=src.stat()
+    except FileNotFoundError as exc:
+        raise OperatorError("Source must be a workspace file up to 16 MiB.") from exc
+    if not stat.S_ISREG(info.st_mode) or info.st_size>16*1024*1024:
         raise OperatorError("Source must be a workspace file up to 16 MiB.")
     guard(stop)
-    with src.open("rb") as r:
-        data=r.read(16*1024*1024+1)
+    data=read_bounded(src,16*1024*1024,info.st_size)
     if len(data)>16*1024*1024:
         raise OperatorError("File too large.")
     guard(stop)

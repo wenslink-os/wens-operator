@@ -1,6 +1,8 @@
 """Read-only verification of recorded file outcomes; never replays desktop actions."""
 import hashlib
+import stat
 from .core import OperatorError
+from .bounded_io import read_bounded
 
 
 def verify_receipts(engine, rows):
@@ -11,10 +13,10 @@ def verify_receipts(engine, rows):
         if row["status"]=="verified" and action in ("write_note","check_file","copy_file"):
             try:
                 p=engine.path(name)
-                if not p.is_file() or p.stat().st_size>16*1024*1024:
+                info=p.stat()
+                if not stat.S_ISREG(info.st_mode) or info.st_size>16*1024*1024:
                     raise OperatorError("File missing or exceeds audit size limit.")
-                with p.open("rb") as f:
-                    data=f.read(16*1024*1024+1)
+                data=read_bounded(p,16*1024*1024,info.st_size)
                 if len(data)>16*1024*1024:
                     raise OperatorError("File exceeds audit size limit.")
                 current=hashlib.sha256(data).hexdigest()

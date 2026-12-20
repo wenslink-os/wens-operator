@@ -1,6 +1,7 @@
 from __future__ import annotations
 import hashlib, json, os, re, sys, time, uuid, webbrowser
 import subprocess
+import stat
 from pathlib import Path
 from urllib.parse import urlsplit
 from .locales import command_alias
@@ -120,8 +121,14 @@ class Engine:
         if p.is_symlink(): raise OperatorError('Symlink targets are not allowed.')
         return p
     def _read_audit(self):
-        if self.audit.is_symlink(): raise OperatorError('Audit symlink refused.')
-        if not self.audit.exists(): return ''
+        # One non-following metadata query replaces is_symlink + exists.
+        # Missing audit is empty; permission errors and non-regular files fail closed.
+        try:
+            info = self.audit.lstat()
+        except FileNotFoundError:
+            return ''
+        if stat.S_ISLNK(info.st_mode): raise OperatorError('Audit symlink refused.')
+        if not stat.S_ISREG(info.st_mode): raise OperatorError('Audit must be a regular file.')
         try:
             return self.audit.read_text(encoding='utf-8')
         except UnicodeError as exc:

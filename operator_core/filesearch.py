@@ -2,6 +2,7 @@
 import fnmatch
 import os
 from .core import OperatorError
+from .bounded_io import read_bounded
 
 
 def search(engine, query, *, content=False, checkpoint=lambda:None):
@@ -18,11 +19,11 @@ def search(engine, query, *, content=False, checkpoint=lambda:None):
                 continue
             if content:
                 try:
-                    if entry.stat(follow_symlinks=False).st_size>262144:
+                    size = entry.stat(follow_symlinks=False).st_size
+                    if size>262144:
                         skipped+=1
                         continue
-                    with open(entry.path,"rb") as f:
-                        raw=f.read(262145)
+                    raw=read_bounded(entry.path,262144,size)
                     if len(raw)>262144 or b"\0" in raw:
                         skipped+=1
                         continue
