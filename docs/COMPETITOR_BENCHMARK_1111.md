@@ -98,3 +98,10 @@ safety credit for unsupported ordinary tasks. Include process-tree peak RAM,
 VRAM, real cost, independent state checks, false verification and unsafe
 effects. No measured results for the other products are currently available.
 Do not promote v1.2.0 as independently audited or signed until evidence exists.
+
+## Subsequent development evidence
+
+See [v1.2.0 development evidence](RELEASE_CANDIDATE_120.md) for the
+separate Windows file, native desktop and planning comparisons, including
+results where the peer is faster. These are not measurements of the
+published v1.1.11 desktop release or an independent assurance review.

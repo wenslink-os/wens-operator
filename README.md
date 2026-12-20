@@ -32,6 +32,16 @@ priority, not an exclusive feature claim.
 
 See [measured comparisons and remaining release gates](docs/COMPETITOR_BENCHMARK_1111.md).
 
+### Development benchmark (planned v1.2.0, not released)
+
+Three supervised Windows desktop rounds: WENS and a Robot Framework 7.5.1
+custom UIA adapter each verified 12/12 fixed tasks. WENS median sampled
+Python working set was 75.80 MiB versus 80.77 MiB; median wall time was
+3.93 s versus 2.06 s. Robot was faster. Wall time includes focus delay;
+resource measurements exclude OCR children and desktop applications.
+See the [development evidence and open gates](docs/RELEASE_CANDIDATE_120.md).
+No stable v1.2.0 release is authorized by these results.
+
 ## Quick start
 
 Public Windows installation: use the [source installer](docs/NATIVE_SECURITY_118.md), requiring independently installed standard Windows x64 Python 3.14.11 or later 3.14 patch. Frozen EXE distribution is on hold.

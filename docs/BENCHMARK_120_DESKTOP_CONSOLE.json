@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "source": "Maintainer-provided PowerShell console summaries from three completed rounds; original JSON files and per-run commit/environment metadata not independently checked.",
+  "candidate_version_label": "1.1.11 (unreleased v1.2.0 development)",
+  "competitor": "Robot Framework 7.5.1 with custom pywinauto UIA adapter",
+  "scope": "Four fixed interactive Windows tasks, supervised focus and approval. Wall time includes focus delay. Python process metrics exclude target apps and OCR child processes. Both arms share some WENS observation helpers.",
+  "rows": [
+    {
+      "round": 1,
+      "arm": "wens",
+      "task": "8*9",
+      "verified": true,
+      "wall_ms": 3720.316599999933,
+      "python_cpu_ms": 375.0,
+      "python_peak_working_set_bytes": 86917120
+    },
+    {
+      "round": 1,
+      "arm": "wens",
+      "task": "7*6",
+      "verified": true,
+      "wall_ms": 4090.4597000007925,
+      "python_cpu_ms": 359.375,
+      "python_peak_working_set_bytes": 78467072
+    },
+    {
+      "round": 1,
+      "arm": "wens",
+      "task": "12+19",
+      "verified": true,
+      "wall_ms": 5155.003099998794,
+      "python_cpu_ms": 468.75,
+      "python_peak_working_set_bytes": 79515648
+    },
+    {
+      "round": 1,
+      "arm": "wens",
+      "task": "notepad",
+      "verified": true,
+      "wall_ms": 2106.001699999979,
+      "python_cpu_ms": 78.125,
+      "python_peak_working_set_bytes": 60870656
+    },
+    {
+      "round": 1,
+      "arm": "robot",
+      "task": "8*9",
+      "verified": true,
+      "wall_ms": 2093.193800001245,
+      "python_cpu_ms": 390.625,
+      "python_peak_working_set_bytes": 84537344
+    },
+    {
+      "round": 1,
+      "arm": "robot",
+      "task": "7*6",
+      "verified": true,
+      "wall_ms": 2050.258000001122,
+      "python_cpu_ms": 390.625,
+      "python_peak_working_set_bytes": 84795392
+    },
+    {
+      "round": 1,
+      "arm": "robot",
+      "task": "12+19",
+      "verified": true,
+      "wall_ms": 2644.1169999998237,
+      "python_cpu_ms": 328.125,
+      "python_peak_working_set_bytes": 90562560
+    },
+    {
+      "round": 1,
+      "arm": "robot",
+      "task": "notepad",
+      "verified": true,
+      "wall_ms": 1102.2971000002144,
+      "python_cpu_ms": 234.375,
+      "python_peak_working_set_bytes": 86306816
+    },
+    {
+      "round": 2,
+      "arm": "wens",
+      "task": "8*9",
+      "verified": true,
+      "wall_ms": 3794.089899998653,
+      "python_cpu_ms": 390.625,
+      "python_peak_working_set_bytes": 79450112
+    },
+    {
+      "round": 2,
+      "arm": "wens",
+      "task": "7*6",
+      "verified": true,
+      "wall_ms": 3954.65090000107,
+      "python_cpu_ms": 437.5,
+      "python_peak_working_set_bytes": 79740928
+    },
+    {
+      "round": 2,
+      "arm": "wens",
+      "task": "12+19",
+      "verified": true,
+      "wall_ms": 5220.294799999465,
+      "python_cpu_ms": 546.875,
+      "python_peak_working_set_bytes": 79429632
+    },
+    {
+      "round": 2,
+      "arm": "wens",
+      "task": "notepad",
+      "verified": true,
+      "wall_ms": 2126.739400000588,
+      "python_cpu_ms": 125.0,
+      "python_peak_working_set_bytes": 57597952
+    },
+    {
+      "round": 2,
+      "arm": "robot",
+      "task": "8*9",
+      "verified": true,
+      "wall_ms": 2073.415400000158,
+      "python_cpu_ms": 421.875,
+      "python_peak_working_set_bytes": 84533248
+    },
+    {
+      "round": 2,
+      "arm": "robot",
+      "task": "7*6",
+      "verified": true,
+      "wall_ms": 2057.5769000006403,
+      "python_cpu_ms": 375.0,
+      "python_peak_working_set_bytes": 84520960
+    },
+    {
+      "round": 2,
+      "arm": "robot",
+      "task": "12+19",
+      "verified": true,
+      "wall_ms": 2640.8277999998973,
+      "python_cpu_ms": 312.5,
+      "python_peak_working_set_bytes": 90492928
+    },
+    {
+      "round": 2,
+      "arm": "robot",
+      "task": "notepad",
+      "verified": true,
+      "wall_ms": 1105.7697999985976,
+      "python_cpu_ms": 171.875,
+      "python_peak_working_set_bytes": 86581248
+    },
+    {
+      "round": 3,
+      "arm": "wens",
+      "task": "8*9",
+      "verified": true,
+      "wall_ms": 3910.9019999996235,
+      "python_cpu_ms": 500.0,
+      "python_peak_working_set_bytes": 86294528
+    },
+    {
+      "round": 3,
+      "arm": "wens",
+      "task": "7*6",
+      "verified": true,
+      "wall_ms": 3979.353300001094,
+      "python_cpu_ms": 328.125,
+      "python_peak_working_set_bytes": 80257024
+    },
+    {
+      "round": 3,
+      "arm": "wens",
+      "task": "12+19",
+      "verified": true,
+      "wall_ms": 5083.541799998784,
+      "python_cpu_ms": 500.0,
+      "python_peak_working_set_bytes": 87642112
+    },
+    {
+      "round": 3,
+      "arm": "wens",
+      "task": "notepad",
+      "verified": true,
+      "wall_ms": 2131.9483000006585,
+      "python_cpu_ms": 125.0,
+      "python_peak_working_set_bytes": 59744256
+    },
+    {
+      "round": 3,
+      "arm": "robot",
+      "task": "8*9",
+      "verified": true,
+      "wall_ms": 2048.1651999998576,
+      "python_cpu_ms": 296.875,
+      "python_peak_working_set_bytes": 84348928
+    },
+    {
+      "round": 3,
+      "arm": "robot",
+      "task": "7*6",
+      "verified": true,
+      "wall_ms": 2062.875300000087,
+      "python_cpu_ms": 390.625,
+      "python_peak_working_set_bytes": 84492288
+    },
+    {
+      "round": 3,
+      "arm": "robot",
+      "task": "12+19",
+      "verified": true,
+      "wall_ms": 2611.1306000002514,
+      "python_cpu_ms": 359.375,
+      "python_peak_working_set_bytes": 84586496
+    },
+    {
+      "round": 3,
+      "arm": "robot",
+      "task": "notepad",
+      "verified": true,
+      "wall_ms": 1124.6442000010575,
+      "python_cpu_ms": 281.25,
+      "python_peak_working_set_bytes": 85602304
+    }
+  ]
+}

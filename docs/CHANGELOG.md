@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (planned 1.2.0)
+- Narrow English planning and local-model read-intent validation.
+- Reduce guarded file I/O, receipt verification and Calculator observation overhead.
+- Record repeated Windows benchmark evidence and its measurement boundaries.
+- Retain the published version number and native, independent audit and signing gates. See [candidate review](RELEASE_CANDIDATE_120.md).
+
 ## 1.1.11
 - Recognize full-sentence English app and read-only inventory requests, including polite forms and punctuation, without contacting a model.
 - Share the bounded grammar across Workflow, Draft and CLI; do not add app targets or rewrite user payloads.
