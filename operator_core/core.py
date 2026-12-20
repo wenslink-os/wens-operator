@@ -103,30 +103,56 @@ def windows_launch_command(app, system, workspace):
     return [str(explorer), str(workspace)], "workspace_explorer"
 
 
+# Cache only a bounded, fully verified text snapshot, never mutable receipt rows.
+_AUDIT_CACHE_LIMIT = 65536
+
+
 class Engine:
     def __init__(self, root):
         self.root = Path(root).expanduser().resolve()
         self.root.mkdir(parents=True,exist_ok=True)
         self.files = self.root/'files'; self.files.mkdir(exist_ok=True)
         self.audit = self.root/'receipts.jsonl'
+        self._verified_audit = None
         if self.files.is_symlink() or self.audit.is_symlink(): raise OperatorError('Symlinks are not allowed in operator storage.')
     def path(self,name):
         p = self.files/name_ok(name)
         if p.is_symlink(): raise OperatorError('Symlink targets are not allowed.')
         return p
-    def history(self):
-        if not self.audit.exists(): return []
+    def _read_audit(self):
         if self.audit.is_symlink(): raise OperatorError('Audit symlink refused.')
+        if not self.audit.exists(): return ''
+        try:
+            return self.audit.read_text(encoding='utf-8')
+        except UnicodeError as exc:
+            raise OperatorError('Receipt chain is malformed.') from exc
+    def _verify_audit(self,text):
         result=[]; prev='0'*64
         try:
-            for line in self.audit.read_text(encoding='utf-8').splitlines():
+            for line in text.splitlines():
                 row=json.loads(line); h=row.pop('hash')
                 if row['prev'] != prev or digest(canonical(row)) != h: raise OperatorError('Receipt chain verification failed.')
                 row['hash']=h; result.append(row); prev=h
-        except (ValueError,KeyError,TypeError) as e: raise OperatorError('Receipt chain is malformed.') from e
+        except (ValueError,KeyError,TypeError,AttributeError) as e: raise OperatorError('Receipt chain is malformed.') from e
+        self._verified_audit=(text,prev) if len(text)<=_AUDIT_CACHE_LIMIT else None
+        return result,prev
+    def history(self):
+        # Always decode and verify all rows for public history and final proof.
+        text=self._read_audit()
+        result,_=self._verify_audit(text)
         return result
+    def _receipt_tail(self):
+        # Re-read all persisted text before every append. Only exact equality
+        # with a previously validated snapshot permits reuse of its tail hash.
+        # Timestamp, size and file identity do not stand in for content.
+        text=self._read_audit()
+        cached=self._verified_audit
+        if cached is not None and text==cached[0]:
+            return cached[1]
+        self._verified_audit=None
+        return self._verify_audit(text)[1]
     def record(self,run,action,status,evidence):
-        history=self.history(); row={'run':run,'time_ns':time.time_ns(),'action':action,'status':status,'evidence':evidence,'prev':history[-1]['hash'] if history else '0'*64}
+        prev=self._receipt_tail(); row={'run':run,'time_ns':time.time_ns(),'action':action,'status':status,'evidence':evidence,'prev':prev}
         row['hash']=digest(canonical(row))
         with self.audit.open('a',encoding='utf-8') as out:
             out.write(json.dumps(row,ensure_ascii=False,sort_keys=True)+'\n'); out.flush(); os.fsync(out.fileno())
@@ -163,7 +189,11 @@ class Engine:
             if not p.is_file(): raise OperatorError('File not found.')
             with p.open('rb') as f: h=hashlib.file_digest(f,'sha256').hexdigest()
             return 'verified',{'name':p.name,'sha256':h,'bytes':p.stat().st_size}
-        if a=='list_files': return 'verified',{'names':sorted(p.name for p in self.files.iterdir() if p.is_file() and not p.is_symlink())}
+        if a=='list_files':
+            with os.scandir(self.files) as entries:
+                names=sorted(entry.name for entry in entries
+                             if not entry.is_symlink() and entry.is_file(follow_symlinks=False))
+            return 'verified',{'names':names}
         if a=='open_url':
             if not webbrowser.open(item['url'],new=2): raise OperatorError('Browser dispatch failed.')
             return 'dispatched',{'kind':'browser','url_sha256':digest(item['url'].encode())}

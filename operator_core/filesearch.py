@@ -6,6 +6,7 @@ from .core import OperatorError
 
 def search(engine, query, *, content=False, checkpoint=lambda:None):
     results=[]; scanned=0; skipped=0; truncated=False
+    folded_query=query.casefold()
     with os.scandir(engine.files) as entries:
         for entry in entries:
             checkpoint()
@@ -25,12 +26,12 @@ def search(engine, query, *, content=False, checkpoint=lambda:None):
                     if len(raw)>262144 or b"\0" in raw:
                         skipped+=1
                         continue
-                    matched=query.casefold() in raw.decode("utf-8").casefold()
+                    matched=folded_query in raw.decode("utf-8").casefold()
                 except (OSError,UnicodeError):
                     skipped+=1
                     continue
             else:
-                matched=fnmatch.fnmatchcase(entry.name.casefold(),query.casefold())
+                matched=fnmatch.fnmatchcase(entry.name.casefold(),folded_query)
             if matched:
                 results.append(entry.name)
                 if len(results)>=200:
