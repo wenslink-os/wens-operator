@@ -525,3 +525,12 @@ A separate [native vendor evidence review](docs/NATIVE_VENDOR_EVIDENCE.md)
 adds pinned-wheel evidence comparison and supplementary advisory lookups
 without changing the release gate. It does not assert binary redistribution
 clearance or complete native vulnerability coverage.
+
+### Planning accuracy candidate
+
+Unreleased development changes recognize additional bounded workspace inventory
+and single-term content-search phrases. The existing content search remains
+case-insensitive substring matching. Unsupported explicit read/negative requests
+may require a precise command rather than be guessed by the local model.
+See [planning accuracy candidate](docs/PLANNING_ACCURACY_CANDIDATE.md) for the
+measured failure cases, test scope and separate model-fallback retest.

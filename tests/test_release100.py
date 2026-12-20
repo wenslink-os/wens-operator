@@ -89,7 +89,7 @@ class Release100Tests(unittest.TestCase):
              patch("operator_core.draft.urllib.request.build_opener") as opener:
             response=opener.return_value.open.return_value.__enter__.return_value
             response.read.return_value=json.dumps({"choices":[{"message":{"content":'["list files"]'}}]}).encode()
-            result=plan_request(self.engine,"Please show all the files stored in my workspace.",43210,
+            result=plan_request(self.engine,"Prepare a workspace inventory report.",43210,
                                 api_key="secret-test")
             req=opener.return_value.open.call_args.args[0]
             self.assertEqual(req.get_header("Authorization"),"Bearer secret-test")

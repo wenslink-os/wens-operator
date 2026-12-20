@@ -6,7 +6,7 @@ from .core import OperatorError
 from .planner import NoRedirect
 from .workflow import compile_flow
 from .locales import draft_alias
-from .english import english_alias
+from .english import english_alias, fallback_needs_explicit_command
 
 SYSTEM = """Return only a JSON array of 1 to 20 single-line commands. Supported commands:
 open calculator
@@ -36,6 +36,10 @@ fill form https://example.org/ {"label":"Name","value":"Demo"}
 fill fields https://example.org/ {"Name":"Demo","City":"Demo City"}
 No shell, scripts, arbitrary apps, deletion, login, submission, or sensitive fields.
 Use filenames without paths. If impossible return []. Do not invent URLs or content.
+Use only actions explicitly requested, in order. Do not infer extra app launches or file writes.
+For listing workspace files, use list files alone; opening Explorer is a separate action.
+For a filename pattern use find files; for a literal in file contents use search text.
+If a condition, exclusion, negation or other constraint is unsupported, return [].
 Every proposed action will be reviewed by the user.
 Output format examples (including brackets and quotes):
 ["list files"]
@@ -75,6 +79,8 @@ def draft(text, port=None, model="local", *, api_key=None):
             raise
     if type(port) is not int or not 1<=port<=65535 or not isinstance(model,str) or not 1<=len(model)<=128:
         raise OperatorError("Invalid local model settings.")
+    if fallback_needs_explicit_command(text):
+        raise OperatorError("Use an explicit supported command or workflow; this request is not safe to infer.")
     from .resources import memory_available
     free, _ = memory_available()
     if free is not None and free < 512 * 1024 ** 2:

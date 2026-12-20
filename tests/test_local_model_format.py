@@ -22,7 +22,7 @@ class LocalModelFormatTests(unittest.TestCase):
                 "choices": [{"finish_reason": finish, "message": {"content": content}}],
                 "usage": {"total_tokens": 232}
             }).encode()
-            return plan_request(self.engine, "Please show all the files stored in my workspace.", 8080)
+            return plan_request(self.engine, "Prepare a workspace inventory report.", 8080)
 
     def test_exact_observed_response(self):
         result = self.propose("list files")

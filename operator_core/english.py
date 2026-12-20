@@ -1,4 +1,4 @@
-"""Bounded English aliases for existing app and read-only inventory actions.
+"""Bounded English aliases for existing app, inventory and text search actions.
 
 No free-form rewriting, partial matches, payload modification, or new actions.
 """
@@ -34,7 +34,7 @@ _WORKSPACE = re.compile(
 )
 _FILES = re.compile(
     r"(?:list|show|display) (?:me )?(?:all )?(?:(?:my|the) )?"
-    r"(?:workspace files|files(?: in (?:(?:my|the) )?workspace)?)",
+    r"(?:workspace files|files(?: (?:(?:stored|saved|located|kept) )?in (?:(?:my|the) )?workspace)?)",
     re.ASCII,
 )
 _RUNNING = re.compile(
@@ -48,6 +48,46 @@ _INSTALLED = re.compile(
     re.ASCII,
 )
 
+# Only a single simple literal term, with an explicit workspace content scope.
+# The existing search performs case-insensitive substring matching, not word boundaries.
+_CONTENT = re.compile(
+    r"(?:find|locate|show) (?:all )?occurrences of (?:(?:the )?(?:word|term) )?"
+    r"(?P<query>[a-z0-9][a-z0-9_-]{0,63}) in (?:(?:my|the) )?workspace (?:documents|files)"
+    r"|search for (?P<search_query>[a-z0-9][a-z0-9_-]{0,63}) in "
+    r"(?:(?:my|the) )?workspace (?:documents|files)",
+    re.ASCII | re.IGNORECASE,
+)
+# Explicit single-read prefixes that we will not ask a model to reinterpret if
+# the full grammar did not match. E.g. unsupported filters or additional clauses
+# must never silently disappear from a file-list/search request.
+_READ_PREFIX = re.compile(
+    r"(?:list|show|display) (?:me )?(?:all )?(?:(?:my|the) )?(?:workspace files|files)\b"
+    r"|(?:find|locate|show) (?:all )?occurrences of\b"
+    r"|(?:find|locate) (?:all )?files\b"
+    r"|search for\b",
+    re.ASCII | re.IGNORECASE,
+)
+_NEGATIVE_PREFIX = re.compile(
+    r"(?:do not|don't|never|not|avoid)\b", re.ASCII | re.IGNORECASE
+)
+
+
+def fallback_needs_explicit_command(text):
+    """Conservative, narrow English guard, not a general semantic classifier.
+
+    Invoke only after deterministic compilation failed. An explicit unhandled
+    inventory/search or negative request needs clarification, not model guessing.
+    Other natural requests remain eligible for reviewed model proposals.
+    """
+    if not isinstance(text, str) or not text.isascii():
+        return False
+    normalized = " ".join(text.lower().split())
+    match = _SENTENCE.fullmatch(normalized)
+    if not match:
+        return False
+    body = match["body"]
+    return bool(_READ_PREFIX.match(body) or _NEGATIVE_PREFIX.match(body))
+
 
 def english_alias(text):
     """Return a canonical existing command, or None for an unmatched sentence."""
@@ -55,7 +95,8 @@ def english_alias(text):
             or not text.isascii()
             or any((ord(ch) < 32 and ch != "\t") or ord(ch) == 127 for ch in text)):
         return None
-    normalized = " ".join(text.lower().split())
+    original = " ".join(text.split())
+    normalized = original.lower()
     match = _SENTENCE.fullmatch(normalized)
     if not match:
         return None
@@ -67,6 +108,9 @@ def english_alias(text):
         return "open " + _APP_NAMES[app["name"]]
     if _FILES.fullmatch(body):
         return "list files"
+    content = _CONTENT.fullmatch(original[match.start("body"):match.end("body")])
+    if content:
+        return "search text " + (content["query"] or content["search_query"])
     if _RUNNING.fullmatch(body) or body in ("which apps are open", "which applications are open"):
         return "list apps"
     if _INSTALLED.fullmatch(body):
