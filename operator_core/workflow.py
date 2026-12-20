@@ -236,6 +236,8 @@ def calculate(plan, stop, emit, delay):
     backend = WindowsBackend("Calculator", "tesseract", "eng")
     ocr_reuse = CalculatorOCRReuse()
     backend._calculator_ocr_reuse = ocr_reuse
+    timing = dict(completed_observations=0, identity_ns=0, capture_ns=0, ocr_ns=0, uia_ns=0)
+    backend._calculator_observation_timing = timing
     backend.stop_check = lambda: guard(stop)
     # Window recovery is allowed only before any input. No retry after clear or calculation.
     selected=None
@@ -276,9 +278,15 @@ def calculate(plan, stop, emit, delay):
             raise OperatorError("Calculator clear not verified.")
         emit("Calculator cleared; display 0 verified")
         result = perform_task(backend, plan, checkpoint=lambda: guard(stop), progress=emit,
-                              expected_window=after.window, initial_frame=after)
+                              expected_window=after.window, initial_frame=after,
+                              early_changed_display=True)
         result["evidence"]["clear"]={"status":"zero_observed","after_sha256":after.digest}
         result["evidence"]["ocr_reuse"] = ocr_reuse.stats()
+        result["evidence"]["observation_timing"] = {
+            key.removesuffix("_ns") + "_ms" if key.endswith("_ns") else key:
+                round(value / 1_000_000, 3) if key.endswith("_ns") else value
+            for key, value in timing.items()
+        }
         if result["status"]=="failed":
             result["status"]="uncertain"
     except Exception as exc:

@@ -549,22 +549,39 @@ class WindowsBackend:
 
     def observe(self, allow_dirty: bool = False, typing: bool = False) -> Frame:
         cache = getattr(self, "_calculator_ocr_reuse", None)
+        timing = getattr(self, "_calculator_observation_timing", None)
         try:
+            started = time.perf_counter_ns()
             window = self.current(allow_dirty=allow_dirty)
             focus = self.keyboard_focus(window) if typing else None
+            identified = time.perf_counter_ns()
             png = self.capture_png(window)
+            captured = time.perf_counter_ns()
             if cache is not None and not typing and not allow_dirty and is_calculator(window):
                 words = cache.recognize(window, png, self.tesseract, self.language)
             else:
                 if cache is not None:
                     cache.clear()
                 words = ocr_png(png, self.tesseract, self.language)
+            recognized = time.perf_counter_ns()
             native = query_calculator(window)
+            queried = time.perf_counter_ns()
             if self.current(allow_dirty=allow_dirty) != window:
                 raise OperatorError("Foreground changed during OCR.")
             if typing and self.keyboard_focus(window) != focus:
                 raise OperatorError("Keyboard focus changed during OCR.")
-            return Frame(window, hashlib.sha256(png).hexdigest(), words, native, focus, png if typing else None)
+            frame = Frame(window, hashlib.sha256(png).hexdigest(), words, native, focus, png if typing else None)
+            if timing is not None:
+                finished = time.perf_counter_ns()
+                timing["completed_observations"] += 1
+                for name, elapsed in (
+                    ("identity_ns", identified - started + finished - queried),
+                    ("capture_ns", captured - identified),
+                    ("ocr_ns", recognized - captured),
+                    ("uia_ns", queried - recognized),
+                ):
+                    timing[name] += elapsed
+            return frame
         except BaseException:
             if cache is not None:
                 cache.clear()

@@ -7,7 +7,7 @@
   "reviewer": "development assistant; not independent",
   "files": {
     "operator_core/core.py": "103a43b937802c00784076e981a6e37ef4ed9cedca1093735eaef9f1d29f1a86",
-    "operator_core/desktop.py": "b2f63821a3439102a20e7a63e09a4a28f6ba96da1a7cf5e0b7b2a9da8678b996",
+    "operator_core/desktop.py": "e7febc8137e9b9bc37d2b72c501b7823f2ffc3406d27181dd30e62b5a647ceb4",
     "operator_core/inventory.py": "df45865183e7302b67933537743c32f62c928dcc3578c8096e21164c44de1a70",
     "operator_core/local_server.py": "998ec409a95bad43a1013d49aa39894dc23229c95eaf37d78b6b19ad549925b3",
     "packaging/installer.py": "dd30cdc1a15557d95292dd8d37ad58ded05768885861c79abc76465ec83713e7"

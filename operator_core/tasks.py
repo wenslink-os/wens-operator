@@ -74,7 +74,7 @@ def target(frame, key):
     return buttons[0].box
 
 
-def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, progress=lambda msg: None, expected_window=None, initial_frame=None):
+def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, progress=lambda msg: None, expected_window=None, initial_frame=None, early_changed_display=False):
     rows = []
     expected = "0"
     window = None
@@ -84,7 +84,8 @@ def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, pr
     reuse = initial_frame is not None
     prior = initial_frame
     report = {"steps": rows, "retry": False, "plan_sha256": sha(plan["expression"]),
-              "fresh_observations": 0, "reused_prior_samples": 0}
+              "fresh_observations": 0, "reused_prior_samples": 0,
+              "post_input_wait_requested_ms": 0, "post_input_observations": 0}
 
     def observe():
         report["fresh_observations"] += 1
@@ -124,9 +125,15 @@ def perform_task(backend, plan, sleep=time.sleep, *, checkpoint=lambda: None, pr
             checkpoint()
             row.update(status="uncertain", before=frame.digest)
             backend.click(window, window.bounds[0]+(x+r)//2, window.bounds[1]+(y+b)//2)
-            for _ in range(3):
-                sleep(0.25)
+            # An earlier read is only useful when the display must change.
+            # Keep the usual delay for unchanged displays (operators, identical
+            # results). Preserve the later polling schedule and three-read cap.
+            waits = (150, 350, 250) if early_changed_display and step["display"] != expected else (250, 250, 250)
+            for wait_ms in waits:
+                sleep(wait_ms / 1000)
+                report["post_input_wait_requested_ms"] += wait_ms
                 checkpoint()
+                report["post_input_observations"] += 1
                 after = observe()
                 if after.window != window:
                     raise OperatorError("Window changed after input.")
