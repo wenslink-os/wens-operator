@@ -33,7 +33,12 @@ PILLOW_CPE = (
 )
 # Conservative floor for the reviewed core-library findings, not a security claim.
 # CLI-only and all additional indexed findings remain blocking.
-SQLITE_MIN = (3, 54, 0)
+SQLITE_MIN = (3, 55, 0)
+SQLITE_FTS5_CVES = ["CVE-2026-152923", "CVE-2026-154739", "CVE-2026-154740",
+                    "CVE-2026-154741", "CVE-2026-154742"]
+# Affected <=3.55.0 FTS5 builds; this project's hardened profile omits
+# the unused FTS5 extension. Never suppress NVD matches on this basis.
+
 UNRESOLVED = ["zlib-ng (Python and Pillow)", "Tcl/Tk exact build and advisories",
               "bzip2", "libffi", "XZ/liblzma", "libmpdec", "libtommath", "zstd",
               "Pillow embedded libraries (additional/static/transitive dependencies)",
@@ -260,10 +265,27 @@ def audit_runtime(info, query=nvd_query, pause=time.sleep):
         sqlite_ok = version_tuple(info["sqlite"]) >= SQLITE_MIN
     except (KeyError, ValueError, TypeError):
         sqlite_ok = False
+    options = info.get("sqlite_compile_options")
+    modules = info.get("sqlite_modules")
+    feature_evidence = (isinstance(options, list) and bool(options)
+                        and all(isinstance(o, str) and o for o in options)
+                        and isinstance(modules, list) and bool(modules)
+                        and all(isinstance(m, str) and m for m in modules))
+    fts5_absent = bool(feature_evidence
+                       and not any(o.upper().split("=", 1)[0].strip() == "ENABLE_FTS5" for o in options)
+                       and not any(m.casefold().strip().startswith("fts5") for m in modules))
+    sqlite_ok = sqlite_ok and fts5_absent
+    freetype = (info.get("pillow_features") or {}).get("freetype2")
+    # Version alone cannot demonstrate an applied backport. Block the exact
+    # observed vulnerable version until wheel-specific patch evidence is reviewed.
+    freetype_unresolved = freetype == "2.14.3"
     baseline = {"sqlite": info.get("sqlite"), "minimum": ".".join(map(str, SQLITE_MIN)),
                 "passed": sqlite_ok, "source_id": info.get("sqlite_source_id"),
                 "compile_options": info.get("sqlite_compile_options"),
-                "reason": "Conservative upstream floor for reviewed core SQLite findings through CVE-2026-119591; no backport exception assumed",
+                "reason": "Conservative 3.55.0 floor plus FTS5-disabled hardened profile; no advisory exceptions",
+                "fts5_feature_evidence": feature_evidence,
+                "fts5_absent": fts5_absent,
+                "fts5_advisories": SQLITE_FTS5_CVES,
                 "observed_modules": info.get("sqlite_modules"),
                 "observed_defensive_default": info.get("sqlite_defensive_default"),
                 "scope": "Version and feature observations only; no CVE suppression or application exploitability claim"}
@@ -278,10 +300,14 @@ def audit_runtime(info, query=nvd_query, pause=time.sleep):
             "scope": "Feature detection is not native linkage or absence proof. Missing HarfBuzz version still blocks."
         },
         "sqlite_baseline": baseline,
+        "manual_vendor_blockers": ([{"component": "pillow_freetype2", "version": freetype,
+                                      "advisory": "CVE-2026-50811",
+                                      "reason": "Wheel-specific FreeType patch evidence unresolved"}]
+                                   if freetype_unresolved else []),
         "unresolved_external_components": list(UNRESOLVED),
         "audit_complete": False,
         "binary_redistribution_cleared": False,
-        "gate_passed": sqlite_ok and all(r["result"] == "no_indexed_matches" for r in results),
+        "gate_passed": sqlite_ok and not freetype_unresolved and all(r["result"] == "no_indexed_matches" for r in results),
     }
 
 

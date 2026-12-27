@@ -7,6 +7,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 
 from . import __version__
+from .com_worker import keep_mta_alive, mta_worker
 from .voice import voice_preview
 from .memory import suggest
 from .workflow import compile_flow, load_flow, run_flow, save_flow
@@ -216,7 +217,9 @@ class Dashboard:
             control.config(state="disabled")
         def worker():
             try:
-                self.events.put(("done",fn()))
+                with mta_worker():
+                    result = fn()
+                self.events.put(("done",result))
             except Exception as exc:
                 self.events.put(("error",str(exc)))
         threading.Thread(target=worker,daemon=True).start()
@@ -524,6 +527,7 @@ def re_device(value):
 def launch(engine):
     from .desktop import configure_dpi
     configure_dpi()
-    root=tk.Tk()
-    Dashboard(root,engine)
-    root.mainloop()
+    with keep_mta_alive():
+        root=tk.Tk()
+        Dashboard(root,engine)
+        root.mainloop()

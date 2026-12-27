@@ -16,9 +16,10 @@ RUNTIME = {
     "gil_enabled": True, "python": "3.14.11", "openssl": "3.5.10",
     "openssl_description": "OpenSSL 3.5.10", "expat": "2.11.0",
     "zlib": "1.3.1", "zlib_ng": "2.2.5", "tcl": "9.0.5",
-    "sqlite": "3.55.0", "sqlite_source_id": "test-source", "sqlite_compile_options": ["ENABLE_FTS5"],
+    "sqlite": "3.55.0", "sqlite_source_id": "test-source", "sqlite_compile_options": ["THREADSAFE=1", "ENABLE_FTS4"],
+    "sqlite_modules": ["fts3", "fts4", "rtree"],
     "libmpdec": "4.0.0",
-    "pillow_features": {"avif": "1.4.2", "freetype2": "2.14.3", "libjpeg_turbo": "3.2.0",
+    "pillow_features": {"avif": "1.4.2", "freetype2": "2.14.4", "libjpeg_turbo": "3.2.0",
                         "jpg_2000": "2.5.4", "libtiff": "4.7.2", "littlecms2": "2.19",
                         "harfbuzz": "14.5.0", "webp": "1.6.0"},
 }
@@ -228,7 +229,7 @@ class NativeReleaseGateTests(unittest.TestCase):
         self.assertEqual(row["result"], "no_indexed_matches")
 
     def test_sqlite_3532_is_no_longer_sufficient(self):
-        for v, passed in (("3.53.2", False), ("3.53.4", False), ("3.54.0", True)):
+        for v, passed in (("3.53.2", False), ("3.53.4", False), ("3.54.0", False), ("3.55.0", True)):
             row = gate.audit_runtime(dict(RUNTIME, sqlite=v),
                                      query=lambda *args: {"result": "no_indexed_matches"},
                                      pause=lambda _: None)
@@ -254,3 +255,28 @@ class NativeReleaseGateTests(unittest.TestCase):
         row = gate.audit_runtime(RUNTIME, query=query, pause=lambda _: None)
         self.assertFalse(row["gate_passed"])
         self.assertTrue(row["sqlite_baseline"]["passed"])
+
+    def test_fts5_and_missing_evidence_block_even_without_indexed_matches(self):
+        for changes in (
+            {"sqlite_compile_options": ["ENABLE_FTS5"]},
+            {"sqlite_compile_options": ["enable_fts5=1"]},
+            {"sqlite_modules": ["fts5"]},
+            {"sqlite_modules": ["fts5vocab"]},
+            {"sqlite_modules": None},
+            {"sqlite_compile_options": []},
+            {"sqlite_modules": [None]},
+        ):
+            with self.subTest(changes=changes):
+                report = gate.audit_runtime(dict(RUNTIME, **changes),
+                                            query=lambda *args: {"result": "no_indexed_matches"},
+                                            pause=lambda _: None)
+                self.assertFalse(report["sqlite_baseline"]["passed"])
+                self.assertFalse(report["gate_passed"])
+
+    def test_unreviewed_freetype_patch_blocks(self):
+        features = dict(RUNTIME["pillow_features"], freetype2="2.14.3")
+        report = gate.audit_runtime(dict(RUNTIME, pillow_features=features),
+                                    query=lambda *args: {"result": "no_indexed_matches"},
+                                    pause=lambda _: None)
+        self.assertFalse(report["gate_passed"])
+        self.assertEqual(report["manual_vendor_blockers"][0]["advisory"], "CVE-2026-50811")

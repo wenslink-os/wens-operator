@@ -12,10 +12,45 @@ from .native import is_calculator
 from .locales import arithmetic_alias
 
 DIGITS = "zero one two three four five six seven eight nine".split()
+TEENS = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER_WORDS = DIGITS + TEENS + TENS + ["hundred", "and"]
 OPERATORS = {"plus": "+", "minus": "-", "times": "*", "multiplied by": "*",
              "divided by": "/"}
-GRAMMAR = DIGITS + ["calculate", "what is", "plus", "minus", "times", "divided by",
+GRAMMAR = NUMBER_WORDS + ["calculate", "what is", "plus", "minus", "times", "divided by",
                     "open calculator", "open editor", "list files", "[unk]"]
+
+
+def _under_hundred(words):
+    if len(words) == 1:
+        word = words[0]
+        if word in DIGITS:
+            return DIGITS.index(word)
+        if word in TEENS:
+            return 10 + TEENS.index(word)
+        if word in TENS:
+            return 20 + 10 * TENS.index(word)
+    if len(words) == 2 and words[0] in TENS and words[1] in DIGITS[1:]:
+        return 20 + 10 * TENS.index(words[0]) + DIGITS.index(words[1])
+    raise OperatorError("Use an integer from zero to nine hundred ninety-nine.")
+
+
+def _operand(text):
+    if re.fullmatch(r"0|[1-9][0-9]{0,2}", text):
+        return int(text)
+    words = text.split()
+    if len(words) >= 2 and words[0] in DIGITS[1:] and words[1] == "hundred":
+        base = DIGITS.index(words[0]) * 100
+        rest = words[2:]
+        if not rest:
+            return base
+        if rest[0] == "and":
+            rest = rest[1:]
+        tail = _under_hundred(rest)
+        if tail:
+            return base + tail
+        raise OperatorError("Invalid English number.")
+    return _under_hundred(words)
 
 
 def plan_task(command):
@@ -26,13 +61,13 @@ def plan_task(command):
     text = re.sub(r"^(?:calculate|what is|compute) ", "", text)
     for word, symbol in OPERATORS.items():
         text = text.replace(" " + word + " ", symbol)
-    for i, word in enumerate(DIGITS):
-        text = re.sub(r"\b" + word + r"\b", str(i), text)
-    match = re.fullmatch(r"(0|[1-9][0-9]{0,2})\s*([+*/-])\s*(0|[1-9][0-9]{0,2})", text)
+    # Recognize conventional tens-unit hyphenation only; preserve subtraction elsewhere.
+    text = re.sub(r"\b(" + "|".join(TENS) + r")-(" + "|".join(DIGITS[1:]) + r")\b", r"\1 \2", text)
+    match = re.fullmatch(r"([a-z0-9 ]+)\s*([+*/-])\s*([a-z0-9 ]+)", text)
     if not match:
-        raise OperatorError("Use two integers (0 to 999), e.g. calculate seven plus five.")
-    left, op, right = match.groups()
-    a, b = int(left), int(right)
+        raise OperatorError("Use two integers (0 to 999), e.g. calculate eighty four divided by seven.")
+    a, op, b = _operand(match[1].strip()), match[2], _operand(match[3].strip())
+    left, right = str(a), str(b)
     if op == "/" and not b:
         raise OperatorError("Cannot divide by zero.")
     value = Fraction(a, b) if op == "/" else Fraction({"+": a+b, "-": a-b, "*": a*b}[op])

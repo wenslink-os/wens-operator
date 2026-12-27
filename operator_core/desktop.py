@@ -489,8 +489,10 @@ class WindowsBackend:
             raise OperatorError("Window enumeration failed.")
         return choose_calculator(candidates)
 
-    def prepare_calculator(self, checkpoint):
+    def prepare_calculator(self, checkpoint, *, activate=True, expected=None):
         target=self.find_calculator()
+        if expected is not None and window_key(target)!=window_key(expected):
+            raise OperatorError("Calculator identity changed.")
         checkpoint()
         fresh=self.identify(target.handle,fit=False,authenticate=True)
         if window_key(fresh)!=window_key(target):
@@ -504,9 +506,14 @@ class WindowsBackend:
             if not self.user.SetWindowPos(target.handle,None,rect.left+dx,rect.top+dy,0,0,0x0015):
                 raise OperatorError("Cannot move Calculator inside the primary screen.")
         checkpoint()
-        self.user.SetForegroundWindow(target.handle)
+        ready=self.identify(target.handle,authenticate=True)
+        if window_key(ready)!=window_key(target):
+            raise OperatorError("Calculator identity changed.")
+        if activate and int(self.user.GetForegroundWindow() or 0)!=ready.handle:
+            checkpoint()
+            self.user.SetForegroundWindow(ready.handle)
         # Windows may refuse activation. Never bypass the operating system's focus rules.
-        return target
+        return ready
 
 
     def _foreground_focus_state(self, window: Window):

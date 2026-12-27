@@ -94,7 +94,7 @@ def notepad_editor_focus(window, automation=None) -> tuple[int, ...] | None:
         return None
     try:
         if automation is None:
-            from pywinauto.windows.uia_defines import IUIA
+            from pywinauto.uia_defines import IUIA
             automation = IUIA().iuia
         root = automation.ElementFromHandle(window.handle)
         element = automation.GetFocusedElement()

@@ -1,6 +1,7 @@
-from types import SimpleNamespace
+import sys
+from types import ModuleType, SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from operator_core.desktop import Window
 from operator_core.native import notepad_editor_focus
@@ -34,6 +35,18 @@ class NotepadEditorTests(unittest.TestCase):
         self.assertEqual({call[0] for call in client.mock_calls},
                          {"ElementFromHandle", "GetFocusedElement", "CompareElements",
                           "RawViewWalker.GetParentElement"})
+
+    def test_default_provider_uses_pinned_pywinauto_layout(self):
+        client, _, _ = provider()
+        package = ModuleType("pywinauto")
+        package.__path__ = []
+        module = ModuleType("pywinauto.uia_defines")
+        module.IUIA = Mock(return_value=SimpleNamespace(iuia=client))
+        with patch.dict(sys.modules, {"pywinauto": package,
+                                      "pywinauto.uia_defines": module,
+                                      "pywinauto.windows": None}):
+            self.assertEqual(notepad_editor_focus(WINDOW), (42, 110, 5))
+        module.IUIA.assert_called_once_with()
 
     def test_disallowed_controls_and_processes(self):
         for prop, value in (

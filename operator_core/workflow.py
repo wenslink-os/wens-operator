@@ -243,18 +243,21 @@ def calculate(plan, stop, emit, delay):
     backend.stop_check = lambda: guard(stop)
     # Window recovery is allowed only before any input. No retry after clear or calculation.
     selected=None
+    last_reason="Calculator is not focused."
     for seconds in range(delay, -1, -1):
         guard(stop)
         try:
-            selected=backend.prepare_calculator(lambda:guard(stop))
+            candidate=backend.prepare_calculator(lambda:guard(stop),activate=selected is None,expected=selected)
+            selected=candidate
             current=backend.current()
             if window_key(current)==window_key(selected):
                 break
-        except OperatorError:
-            pass
+            last_reason="Bring the authenticated Calculator to the foreground."
+        except OperatorError as exc:
+            last_reason=str(exc)
         if seconds==0:
-            raise OperatorError("Open exactly one Calculator on the primary screen and focus it.")
-        emit(f"Waiting for Calculator focus: {seconds}s")
+            raise OperatorError("Calculator focus not verified. " + last_reason)
+        emit(f"Waiting for Calculator focus: {seconds}s. {last_reason}")
         if stop.wait(1):
             guard(stop)
     try:
