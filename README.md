@@ -44,9 +44,9 @@ No stable v1.2.0 release is authorized by these results.
 
 ## Quick start
 
-Public Windows installation: use the [source installer](docs/NATIVE_SECURITY_118.md), requiring independently installed standard Windows x64 Python 3.14.11 or later 3.14 patch. Frozen EXE distribution is on hold.
+Public Windows installation: use the [source installer](docs/NATIVE_SECURITY_118.md), requiring independently installed standard Windows x64 Python 3.14.11 or later 3.14 patch. It rejects every other Python version. Frozen EXE distribution is on hold.
 
-Python 3.11+; the core uses only the standard library. No GPU, AI account, or paid API required for supported commands. From the repository root:
+To run the core from the repository root without an installer, use Python 3.11 or later; it needs only the standard library. CI tests Python 3.11, 3.12 and 3.13 on Windows, macOS and Linux, and 3.14.11 on Windows. No GPU, AI account, or paid API required for supported commands. Example commands:
 
 ```sh
 python -m operator_core run "note demo.txt: Hello"
@@ -192,7 +192,7 @@ CI defines Windows, macOS and Linux test matrices. The v0.2 suite passed locally
 
 ## Windows setup (source installation)
 
-Install Python 3.11 or 3.12 (recommended). From the repository directory:
+This section covers the older developer installer, `install-windows.ps1`, not the public [source installer](#windows-source-installer-public-release-path), which needs Python 3.14.11 or a later 3.14 patch. The developer installer accepts only Python 3.11, 3.12 or 3.13 and rejects 3.14. It tries 3.12 first, then 3.11, then 3.13; CI runs it on 3.12. From the repository directory:
 
 ```powershell
 powershell -NoProfile -File .\scripts\install-windows.ps1
